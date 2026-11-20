@@ -100,6 +100,9 @@ Topics too long for this file, each a list of things that bite:
 
 - `docs/agents/rauc.md` — A/B updates: the partition table, why `boot` cannot be
   renamed, `bootloader=noop`, the signing key, what "user data survives" means.
+- `docs/agents/hawkbit.md` — automatic fleet updates: why `microduck-osupdate`
+  installs what hawkBit assigns instead of `rauc-hawkbit-updater`, a robot's
+  identity and token, the rollout filters a stable rollout must have.
 - `docs/agents/hf-jobs.md` — building on HF Jobs: why every job reported
   `ERROR` for a week (`bash -lc` + `.bash_logout` + `set -e`) and the probe
   technique that found it, verifying an artifact before flashing, what is
