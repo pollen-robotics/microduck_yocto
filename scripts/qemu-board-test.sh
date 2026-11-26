@@ -1,100 +1,69 @@
 #!/bin/bash
-# Boot a build's bundle (dev or shipping) under QEMU and run the board tests on it
+# Boot a build's image (dev or shipping) with runqemu and run the board tests on it
 # (system suite only).
 #
-#   scripts/qemu-board-test.sh <microduck-bundle-*.raucb>
+#   scripts/qemu-board-test.sh <image>.qemuboot.conf [<bundle>.raucb]
 #
-# Needs qemu-system-arm, squashfs-tools, e2fsprogs, fdisk; no root. ~40 s on x86.
+# The conf's folder holds what the build deployed beside it: the image's .wic.zst
+# and the kernel (Image*). With a bundle, also check that it carries the booted
+# build. RUNQEMU is oe-core's scripts/runqemu (default: on PATH).
+# Needs qemu-system-arm, zstd, squashfs-tools for the bundle; no root. ~40 s on x86.
 # Exits 1 if a test fails, 2 if the image never answers ssh.
 set -euo pipefail
 
-bundle=$(realpath "${1:?usage: $0 <microduck-bundle-*.raucb>}")
+conf=$(realpath "${1:?usage: $0 <image>.qemuboot.conf [<bundle>.raucb]}")
+bundle=${2:+$(realpath "$2")}
 here=$(cd "$(dirname "$0")/.." && pwd)
-PORT=2222
 BOOT_TIMEOUT=600
 
 work=$(mktemp -d)
 qemu=
 # shellcheck disable=SC2329 # run by the trap
 cleanup() {
-	[ -z "$qemu" ] || kill "$qemu" 2>/dev/null || true
+	# setsid below: the group is runqemu and its QEMU, which runqemu does not kill.
+	[ -z "$qemu" ] || kill -- "-$qemu" 2>/dev/null || true
 	rm -rf "$work"
 }
 trap cleanup EXIT
 
-image=$(unsquashfs -l "$bundle" | sed -n 's|^squashfs-root/\(.*\.rootfs\.ext4\)$|\1|p' | head -1)
-[ -n "$image" ] || { echo "no *.rootfs.ext4 in $bundle" >&2; exit 2; }
-# The shipping image refuses root and serves ssh on USB-C only: log in as microduck,
-# and have its own unit open ssh on every interface (test-only, on the cmdline).
-user=root extra=
-case "$image" in
+# The shipping image refuses root and serves ssh on USB-C only: log in as microduck.
+# microduck-qemuboot.inc's cmdline opens ssh on every interface.
+user=root
+case "${conf##*/}" in
 *-dev-*) ;;
 *)
-	user=microduck extra=" systemd.wants=microduck-ssh-wifi.service"
+	user=microduck
 	printf '#!/bin/sh\necho microduck\n' > "$work/askpass" && chmod +x "$work/askpass"
 	export SSH_ASKPASS="$work/askpass" SSH_ASKPASS_REQUIRE=force BOARD_SUDO_PASS=microduck
 	;;
 esac
-unsquashfs -q -d "$work/b" "$bundle" "$image"
-mv "$work/b/$image" "$work/rootfs.ext4"
 
-# debugfs needs no root. /boot/Image is a symlink, which it dumps empty: take the file.
-kernel=$(/sbin/debugfs -R 'ls -p /boot' "$work/rootfs.ext4" 2>/dev/null |
-	awk -F/ '$3 ~ /^100/ && $6 ~ /^Image/ { print $6; exit }')
-[ -n "$kernel" ] || { echo "no /boot/Image* in $image" >&2; exit 2; }
-/sbin/debugfs -R "dump /boot/$kernel $work/Image" "$work/rootfs.ext4" 2>/dev/null
-
-# Build stamp: nothing was RAUC-installed in the VM, so compare the bundle with the
-# rootfs here (stamp.sh does it on a board).
-bundle_build=$(unsquashfs -cat "$bundle" manifest.raucm | sed -n 's/^build=//p')
-os_build=$(/sbin/debugfs -R 'cat /usr/lib/os-release' "$work/rootfs.ext4" 2>/dev/null |
-	sed -n 's/^BUILD_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')
-stamp=FAIL
-[ -z "$bundle_build" ] || [ "$bundle_build" != "$os_build" ] || stamp=PASS
-stamp_out="bundle manifest build ${bundle_build:-?}, rootfs os-release BUILD_ID ${os_build:-?}"
-
-# A board's layout (microduck-ab.wks.in): updaterd and configd need the data partition.
-/sbin/debugfs -R "rdump /var/lib/robot $work" "$work/rootfs.ext4" 2>/dev/null
-/sbin/mke2fs -q -t ext4 -L data -d "$work/robot" "$work/data.ext4" 256M
-# mke2fs -d keeps our uid; on the image these files are root's.
-(cd "$work/robot" && find . -mindepth 1 | sed 's|^\.||') |
-	awk '{ print "sif " $0 " uid 0"; print "sif " $0 " gid 0" }
-		END { print "sif / uid 0"; print "sif / gid 0" }' > "$work/owners.cmd"
-/sbin/debugfs -w -f "$work/owners.cmd" "$work/data.ext4" > /dev/null 2>&1
-
-mib() { echo $(( ($(stat -c %s "$1") + 1048575) / 1048576 )); }
-root_mib=$(mib "$work/rootfs.ext4")
-data_mib=$(mib "$work/data.ext4")
-disk=$work/disk.img
-truncate -s $((1 + root_mib + 16 + data_mib + 1))M "$disk"
-/sbin/sfdisk --quiet "$disk" <<EOF
-label: gpt
-start=1MiB, size=${root_mib}MiB, name=rootfs_a
-size=16MiB, name=rootfs_b
-size=${data_mib}MiB, name=data
-EOF
-dd if="$work/rootfs.ext4" of="$disk" bs=1M seek=1 conv=notrunc,sparse status=none
-dd if="$work/data.ext4" of="$disk" bs=1M seek=$((1 + root_mib + 16)) conv=notrunc status=none
-rm -f "$work/rootfs.ext4" "$work/data.ext4"
-
-# rockchip_drm_init oopses on virt (an SMC to Rockchip's TF-A); test-only.
-echo "booting $image under QEMU (~30 s without KVM)..."
-qemu-system-aarch64 -M virt -cpu cortex-a55 -smp 4 -m 2048 -display none \
-	-kernel "$work/Image" \
-	-append "root=/dev/vda1 ro console=ttyAMA0 initcall_blacklist=rockchip_drm_init$extra" \
-	-drive file="$disk",format=raw,if=none,id=hd -device virtio-blk-pci,drive=hd \
-	-netdev user,id=n0,hostfwd=tcp:127.0.0.1:$PORT-:22 -device virtio-net-pci,netdev=n0 \
-	-serial file:"$work/console.log" &
+echo "booting ${conf##*/} with runqemu (~30 s without KVM)..."
+# OECORE_NATIVE_SYSROOT=/: the host's QEMU, not a build's qemu-helper-native.
+# snapshot: the .wic.zst is unpacked beside it and the VM's writes are thrown away.
+OECORE_NATIVE_SYSROOT=/ setsid "${RUNQEMU:-runqemu}" "$conf" nographic slirp snapshot \
+	> "$work/console.log" 2>&1 < /dev/null &
 qemu=$!
 
+# Not always 2222: runqemu moves on when it is taken, as it is while the previous
+# run's VM shuts down (CI boots the dev and shipping images back to back).
+port=
+for _ in $(seq 120); do
+	port=$(sed -n 's/.*hostfwd=tcp:127\.0\.0\.1:\([0-9]*\)-:22.*/\1/p' "$work/console.log" | head -1)
+	[ -z "$port" ] || break
+	kill -0 "$qemu" 2>/dev/null || break
+	sleep 1
+done
+[ -n "$port" ] || { echo "runqemu printed no ssh port; console:" >&2; tail -20 "$work/console.log" >&2; exit 2; }
+
 # A throwaway VM on loopback, new host key every boot.
-export BOARD_SSH_OPTS="-p $PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
+export BOARD_SSH_OPTS="-p $port -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR"
 # shellcheck disable=SC2086
 vm() { ssh $BOARD_SSH_OPTS -o ConnectTimeout=5 "$user@127.0.0.1" "$@"; }
 
 waited=0
 until vm true 2>/dev/null; do
-	kill -0 "$qemu" 2>/dev/null || { echo "QEMU exited; console:" >&2; tail -20 "$work/console.log" >&2; exit 2; }
+	kill -0 "$qemu" 2>/dev/null || { echo "runqemu exited; console:" >&2; tail -20 "$work/console.log" >&2; exit 2; }
 	[ "$waited" -lt "$BOOT_TIMEOUT" ] || { echo "no ssh after ${BOOT_TIMEOUT}s; console:" >&2; tail -20 "$work/console.log" >&2; exit 2; }
 	sleep 10
 	waited=$((waited + 10))
@@ -106,6 +75,17 @@ for _ in $(seq 60); do
 	vm 'systemctl is-active updaterd configd btd NetworkManager' | grep -qvx active || break
 	sleep 2
 done
+
+# Build stamp: nothing was RAUC-installed in the VM, so compare the bundle with the
+# booted rootfs here (stamp.sh does it on a board).
+os_build=$(vm 'sed -n "s/^BUILD_ID=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p" /usr/lib/os-release')
+stamp=SKIP stamp_out="no bundle given; rootfs os-release BUILD_ID ${os_build:-?}"
+if [ -n "$bundle" ]; then
+	bundle_build=$(unsquashfs -cat "$bundle" manifest.raucm | sed -n 's/^build=//p')
+	stamp=FAIL
+	[ -z "$bundle_build" ] || [ "$bundle_build" != "$os_build" ] || stamp=PASS
+	stamp_out="bundle manifest build ${bundle_build:-?}, rootfs os-release BUILD_ID ${os_build:-?}"
+fi
 
 rc=0
 touch "$work/started"
@@ -122,5 +102,5 @@ else
 	rc=1
 fi
 echo "[$stamp] build stamp: $stamp_out"
-[ "$stamp" = PASS ] || rc=1
+[ "$stamp" != FAIL ] || rc=1
 exit $rc

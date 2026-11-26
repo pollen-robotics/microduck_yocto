@@ -383,11 +383,13 @@ camera frame, the mic recording to listen to, the ToF depth map and
 `robotctl health`, for a tester to look at. The folder holds a photo and a
 recording of the room. It is git-ignored, so share it on purpose, never by commit.
 
-Without a board, `scripts/qemu-board-test.sh <microduck-bundle-*.raucb>` boots a
-build's bundle, dev or shipping, under QEMU (`apt install qemu-system-arm
-squashfs-tools`), on a GPT disk laid out as a board's (rootfs_a, rootfs_b, data),
-and runs the same tests: the system suite only, since the hardware checks need a
-board. On the shipping bundle that includes its read-only `/`. About 40 s, no root.
+Without a board, `scripts/qemu-board-test.sh <image>.qemuboot.conf [<bundle>.raucb]`
+boots a build's image, dev or shipping, with oe-core's `runqemu` (`apt install
+qemu-system-arm zstd squashfs-tools`; `RUNQEMU=` if it is not on PATH): the whole
+board disk (rootfs_a, rootfs_b, data) from the `.wic.zst` beside the conf. It runs
+the same tests: the system suite only, since the hardware checks need a board. On
+the shipping image that includes its read-only `/`. Given the bundle, it also
+checks that the bundle carries the booted build. About 40 s, no root.
 
 To add a test, add a line to `tests/cukinia/cukinia.conf` (cukinia's statements
 are in its README). Put a hardware check inside the `if on_board` block. If a

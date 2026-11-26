@@ -290,15 +290,32 @@ jobs:
         run: |
           set -eu
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-arm squashfs-tools e2fsprogs fdisk > /dev/null
+          sudo apt-get install -y -qq qemu-system-arm zstd squashfs-tools > /dev/null
+          # runqemu from the oe-core commit the build used: one stdlib Python file.
+          oecore=$(sed -n '/^  openembedded-core:/,/commit:/s/^ *commit: *//p' kas/microduck.yml)
+          curl -fsSL -o "$RUNNER_TEMP/runqemu" \
+            "https://git.openembedded.org/openembedded-core/plain/scripts/runqemu?id=$oecore"
+          chmod +x "$RUNNER_TEMP/runqemu"
+          export RUNQEMU="$RUNNER_TEMP/runqemu"
           prefix="${{ steps.wait.outputs.artifacts }}"
+          files=$(hf buckets ls "$prefix/" | awk '{print $NF}')
           rc=0
+          # "" and shipping- name the bundles, -dev and "" the images.
           for kind in "" shipping-; do
-            bundle=$(hf buckets ls "$prefix/" | awk '{print $NF}' \
-              | grep -E "/microduck-bundle-$kind$MACHINE-[0-9]+\.raucb\$" | head -1)
-            test -n "$bundle" || { echo "no ${kind:-dev-}bundle for $MACHINE in $prefix"; rc=1; continue; }
-            hf buckets cp "hf://buckets/pollen-robotics/microduck-yocto-cache/$bundle" "$RUNNER_TEMP/"
-            scripts/qemu-board-test.sh "$RUNNER_TEMP/${bundle##*/}" | tee "$RUNNER_TEMP/qemu.txt" || rc=1
+            image=microduck-image$([ -n "$kind" ] || echo -dev)-$MACHINE
+            dir=$RUNNER_TEMP/$image
+            mkdir -p "$dir"
+            bundle=$(echo "$files" | grep -E "/microduck-bundle-$kind$MACHINE-[0-9]+\.raucb\$" | head -1)
+            conf=$(echo "$files" | grep -E "/$image\.rootfs-[0-9]+\.qemuboot\.conf\$" | head -1)
+            wic=$(echo "$files" | grep -E "/$image\.rootfs-[0-9]+\.wic\.zst\$" | head -1)
+            kernel=$(echo "$files" | grep -E "/Image--.*\.bin\$" | head -1)
+            [ -n "$bundle" ] && [ -n "$conf" ] && [ -n "$wic" ] && [ -n "$kernel" ] \
+              || { echo "no bundle, qemuboot.conf, .wic.zst or Image for $image in $prefix"; rc=1; continue; }
+            for f in "$bundle" "$conf" "$wic" "$kernel"; do
+              hf buckets cp "hf://buckets/pollen-robotics/microduck-yocto-cache/$f" "$dir/"
+            done
+            scripts/qemu-board-test.sh "$dir/${conf##*/}" "$dir/${bundle##*/}" | tee "$RUNNER_TEMP/qemu.txt" || rc=1
+            rm -rf "$dir"
             { echo "### QEMU test, ${kind:-dev-}bundle"; echo '```'; grep -E '^\[(FAIL|SKIP)\]|passed,' "$RUNNER_TEMP/qemu.txt"; echo '```'; } \
               >> "$GITHUB_STEP_SUMMARY" || true
           done
