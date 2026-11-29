@@ -49,6 +49,25 @@ table tcp6
 table udp "00000000:0035 07"
 expect "unexpected UDP service" 1 "not on the list: udp:53"
 
+# tailscaled: peerapi on its tailnet addresses (100.115.136.3, fd7a:115c:a1e0::be39:8804)
+# is skipped, the same port elsewhere is not; WireGuard's udp 41641 is not flagged.
+table tcp "00000000:0016 0A" "03887364:CCE2 0A"
+table tcp6 "5C117AFD0000E0A100000000048839BE:D157 0A"
+table udp "00000000:A2A9 07"
+expect "tailscale: peerapi on tailnet addresses, wireguard" 0 "off loopback: tcp:22 "
+
+table tcp "00000000:0016 0A" "0300A8C0:CCE2 0A"
+table tcp6
+expect "the same port on a LAN address" 1 "not on the list: tcp:52450"
+
+table tcp "00000000:0016 0A" "03888064:CCE2 0A"
+expect "100.128.x is outside 100.64.0.0/10" 1 "not on the list: tcp:52450"
+
+table tcp "00000000:0016 0A"
+table tcp6 "5C117AFD0000E0A200000000048839BE:D157 0A"
+expect "fd7a:115c:a2e0:: is outside the /48" 1 "not on the list: tcp:53591"
+table tcp6
+
 # The update page: allowed off loopback on the dev image, not on the shipping one.
 table udp
 table tcp "00000000:1F9A 0A"
