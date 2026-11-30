@@ -40,7 +40,9 @@ boot that settles it.
    leaves the tags alone). Then the attributes `compatible`, `build`, `channel`.
    Once per boot, again when the body changes.
 4. Poll. hawkBit only names the build: a set's version must end in the
-   14-digit build id (`register-build.sh` names them `<VERSION>+<BUILD>`), and
+   14-digit build id (`scripts/hawkbit-register.sh` names them `<VERSION>+<BUILD>`; `promote-os.yml`
+   runs it for each new stable build, as the server's `ci` user, which can
+   create sets but not roll them out), and
    sets carry **no artifact**. The robot reads `os/<machine>/builds/<BUILD>.env`
    from the public OS bucket, exactly as `apply BUILD` does, and downloads from
    the bucket's CDN without the token: serving 145 MB per robot through the
