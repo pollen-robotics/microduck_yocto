@@ -12,12 +12,11 @@ REQUIRED_DISTRO_FEATURES = "wifi"
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
-# The same sources as Seeed's factory image. The bt-attach script and unit are
-# ours, reworked from Seeed's bt/. Each patch says why.
+# The same sources as Seeed's factory image, 2.2.3.94-3. The bt-attach script
+# and unit are ours, reworked from Seeed's bt/.
 require seeed-deb-source.inc
 SRC_URI = " \
     ${SEEED_DEB_SOURCE} \
-    file://0001-wq_wlan-report-the-disconnection-on-a-failed-roam.patch \
     file://wq9201s-bt-attach \
     file://wq9201s-bt.service \
 "
