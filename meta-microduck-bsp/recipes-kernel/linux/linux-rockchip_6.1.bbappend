@@ -96,7 +96,10 @@ SRC_URI:append:microduck-face-board-v1 = " \
 "
 
 # After every SRC_URI line, as oelint.var.order wants.
-SRCREV = "e97b8a3f30473ea345e0603a1390bb46fa7cc4f2"
+SRCREV = "a0e08036e6c71576b1039325033245bbd90b370b"
+
+# Fixed in the tree, which the version-based scan cannot see.
+CVE_STATUS[CVE-2026-98432] = "backported-patch: armbian 65f1138e, in the SRCREV"
 
 # merge_config drops a line whose dependency is missing, silently, and another
 # option's `select` turns an "is not set" back on just as silently.
