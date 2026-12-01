@@ -67,7 +67,7 @@ repos:
   meta-rockchip:
     url: https://github.com/JeffyCN/meta-rockchip.git
     branch: wrynose
-    commit: f2fa9fd14571b855bb59a51da11616904a65f36d
+    commit: 11e2b22129b124aa3c18aa08355cb8cd876afe51
 
   # A/B OS updates. LAYERDEPENDS is "core" alone, already satisfied, and the
   # layer root is the layer (no `layers:` key needed).
