@@ -80,7 +80,7 @@ Each of these builds and loads fine and fails only when a pipeline starts.
   also brings 4b68d0f (pool of max-pending+1 buffers, so rkisp stops dropping
   frames) and a `gpu` meson option we disable, so EGL in the sysroot cannot
   change the plugin silently. Drop the bbappend once meta-rockchip's SRCREV
-  reaches ebc758a; until then recheck that its `SRC_URI` is still the one git
+  reaches d33af1d; until then recheck that its `SRC_URI` is still the one git
   entry we replace.
 
 ## gstreamer1.0-plugins-rs: six repositories
