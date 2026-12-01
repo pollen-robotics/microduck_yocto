@@ -1,0 +1,3 @@
+# Rockchip's rules open the CMA heap as "cma", the name a device-tree CMA area
+# gets. Ours comes from CONFIG_CMA_SIZE_MBYTES, which the kernel names "reserved".
+SUBSYSTEM=="dma_heap", KERNEL=="reserved", MODE="0660", GROUP="video"
