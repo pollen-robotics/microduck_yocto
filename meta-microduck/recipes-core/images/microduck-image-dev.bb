@@ -56,3 +56,18 @@ IMAGE_INSTALL:append = " \
     gstreamer1.0-tracers \
     gstreamer1.0-plugins-rs-tracers \
 "
+
+# Tailscale, for reaching a dev board from off its network. Not in the shipping
+# image: a sold robot runs no tailscaled, opens no WireGuard port and spends no
+# memory on it. Both packages: the unit and the iptables dependency are in
+# tailscaled, not tailscale.
+IMAGE_INSTALL:append = " tailscale tailscaled"
+
+# What tailscaled loads: tun, and what its default iptables mode sets up on every node,
+# MASQUERADE included (--snat-subnet-routes defaults to true). It only recommends some.
+IMAGE_INSTALL:append = " \
+    kernel-module-tun \
+    kernel-module-ip-tables kernel-module-iptable-filter kernel-module-iptable-nat kernel-module-iptable-mangle \
+    kernel-module-ip6-tables kernel-module-ip6table-filter kernel-module-ip6table-nat kernel-module-ip6table-mangle \
+    kernel-module-xt-mark kernel-module-xt-connmark kernel-module-xt-conntrack kernel-module-xt-masquerade \
+"
