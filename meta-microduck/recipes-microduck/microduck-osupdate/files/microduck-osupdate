@@ -8,6 +8,11 @@
 #   microduck-osupdate switch        boot the other slot as it is (rollback, no download)
 #   microduck-osupdate boot-report   after that reboot: did the new slot come up?
 #   microduck-osupdate http          one HTTP request on stdin/stdout (the .socket)
+#   microduck-osupdate hawkbit       enroll in the fleet server, report, and install
+#                                    what it assigns (the timer, docs/agents/hawkbit.md)
+#   microduck-osupdate auto on|off   let hawkBit install updates, or only apply does
+#   microduck-osupdate rings alpha-tester|beta-tester|none
+#                                    which early ring of hawkBit rollouts to join
 #
 # A channel is os/<machine>/<channel>.env in the public bucket, written by
 # scripts/publish-os.sh: KEY=value lines. It is downloaded, so it is parsed key by
@@ -24,22 +29,31 @@
 set -eu
 
 BASE_URL=https://huggingface.co/buckets/pollen-robotics/microduck-os/resolve
+HAWKBIT_URL=https://pollen-robotics-microduck-hawkbit.hf.space
 # A production board is one whose RAUC keyring lacks the development CA, which
 # only the dev image adds (rauc-conf-dev-ca). It can install nothing but
 # production-signed bundles, and only stable carries those.
-production() { [ ! -e /usr/lib/rauc/ca-dev.cert.pem ]; }
+production() { [ ! -e "${MICRODUCK_RAUC_DEV_CA:-/usr/lib/rauc/ca-dev.cert.pem}" ]; }  # overridable for tests
 if production; then CHANNEL=stable; else CHANNEL=dev; fi
 MIN_BATTERY_PCT=30
 # Root-owned local configuration, so sourcing it is fine (unlike the manifest).
 [ ! -r /etc/microduck-osupdate.conf ] || . /etc/microduck-osupdate.conf
 # Overridable for scripts/test-osupdate-*.sh only.
 STATE=${MICRODUCK_OSUPDATE_STATE:-/var/lib/robot/osupdate}
+HB=${MICRODUCK_HAWKBIT_STATE:-/var/lib/robot/hawkbit}
 mkdir -p "$STATE"
 
 # The message is a failure until the next say: "failed" in status, which the page shows as a warning.
 say() { printf '%s\n' "$*" > "$STATE/message"; rm -f "$STATE/failed"; echo "$*" >&2; }
 phase() { printf '%s\n' "$1" > "$STATE/phase"; }
-fail() { say "$*"; : > "$STATE/failed"; phase idle; exit 1; }
+# An install hawkBit asked for (HB_ACTION set) that fails is closed as failed there;
+# busy is a reason to try again at the next poll, which leaves the action open.
+fail() {
+	say "$*"; : > "$STATE/failed"; phase idle
+	[ -z "${HB_ACTION:-}" ] || [ -n "${RETRY:-}" ] || hb_feedback closed failure "$*"
+	exit 1
+}
+busy() { RETRY=1; fail "$@"; }
 matches() { printf '%s' "$1" | grep -Eqx -- "$2"; }
 
 # status reads it seven times and the page polls status, so status sets RAUC_JSON
@@ -130,10 +144,14 @@ board_machine() {
 load_manifest() {
 	tmp=$STATE/manifest.part
 	# -L: the bucket answers with a redirect to its CDN.
-	curl -fsSL --max-time 30 -o "$tmp" "$BASE_URL/os/$m/$1" ||
-		fail "no manifest at $BASE_URL/os/$m/$1"
+	# 22: the server answered with an error. Anything else is the network: retry.
+	curl -fsSL --max-time 30 -o "$tmp" "$BASE_URL/os/$m/$1" || {
+		[ $? -ne 22 ] || fail "no manifest at $BASE_URL/os/$m/$1"
+		busy "cannot reach $BASE_URL"
+	}
 	version=$(field "$tmp" VERSION); build=$(field "$tmp" BUILD); url=$(field "$tmp" URL)
 	sha256=$(field "$tmp" SHA256); size=$(field "$tmp" SIZE); compat=$(field "$tmp" COMPATIBLE)
+	channel=$(field "$tmp" CHANNEL)
 	rm -f "$tmp"
 	matches "$version" '[0-9A-Za-z.+_-]{1,64}' || fail "manifest: bad VERSION"
 	matches "$build" '[0-9]{14}' || fail "manifest: bad BUILD"
@@ -142,8 +160,10 @@ load_manifest() {
 	[ "$compat" = "$m" ] || fail "manifest is for '$compat', this board is '$m'"
 	case "$url" in "$BASE_URL/os/$m/"*) ;; *) fail "manifest: URL outside $BASE_URL/os/$m/" ;; esac
 	matches "$url" '[A-Za-z0-9:/._%+-]{1,300}' || fail "manifest: bad URL"
-	printf 'VERSION=%s\nBUILD=%s\nURL=%s\nSHA256=%s\nSIZE=%s\n' \
-		"$version" "$build" "$url" "$sha256" "$size" > "$2"
+	# dev-<branch> and candidate-<branch> too, the branch part cut to 30 by CI.
+	[ -z "$channel" ] || matches "$channel" '[a-z0-9-]{1,64}' || fail "manifest: bad CHANNEL"
+	printf 'VERSION=%s\nBUILD=%s\nURL=%s\nSHA256=%s\nSIZE=%s\nCHANNEL=%s\n' \
+		"$version" "$build" "$url" "$sha256" "$size" "$channel" > "$2"
 }
 
 # The index, os/<machine>/index.txt: "<channel> <build> <version>" per published
@@ -176,7 +196,7 @@ check() {
 daemon_lock() {
 	[ -d /var/lib/robot/updater ] || return 0
 	exec 8>> /var/lib/robot/updater/update.lock
-	flock -n 8 || fail "a daemon update is running; try again once it has finished"
+	flock -n 8 || busy "a daemon update is running; try again once it has finished"
 }
 
 # apply [BUILD]: the channel's newest build, or a chosen one from the index --
@@ -195,6 +215,12 @@ apply() {
 		check
 		cp "$STATE/available.env" "$STATE/target.env"
 	fi
+	install_target
+}
+
+# Install $STATE/target.env (VERSION BUILD URL SHA256 SIZE, already checked) into
+# the other slot, then activate.
+install_target() {
 	a=$STATE/target.env
 	build=$(field "$a" BUILD); url=$(field "$a" URL); sha256=$(field "$a" SHA256)
 	size=$(field "$a" SIZE); version=$(field "$a" VERSION)
@@ -211,7 +237,7 @@ apply() {
 		switch_slot "$version"
 	fi
 
-	battery_ok || fail "Battery at $BATTERY_PCT%: charge the robot above $MIN_BATTERY_PCT% before updating."
+	battery_ok || busy "Battery at $BATTERY_PCT%: charge the robot above $MIN_BATTERY_PCT% before updating."
 
 	# On the data partition: 7 GiB free, where the 2 GiB rootfs has ~1.
 	phase downloading; say "downloading $version"
@@ -220,7 +246,7 @@ apply() {
 	echo "$build" > "$STATE/bundle.build"
 	# A stalled connection gives up and is retried rather than holding daemon_lock.
 	curl -fsSL --retry 5 --retry-delay 5 --speed-limit 1024 --speed-time 60 -C - -o "$part" "$url" ||
-		fail "download failed (it resumes on the next try)"
+		busy "download failed (it resumes on the next try)"
 	[ "$(wc -c < "$part")" = "$size" ] || { rm -f "$part"; fail "downloaded size is not $size"; }
 	[ "$(sha256sum "$part" | cut -d' ' -f1)" = "$sha256" ] || { rm -f "$part"; fail "sha256 mismatch"; }
 	# Every check above took the unsigned manifest's BUILD on trust; hold it to the
@@ -259,12 +285,24 @@ apply() {
 		fail "rauc refused it: $(grep -v '^ *[0-9]*% ' "$STATE/rauc.log" | tail -n 1)$hint"
 	fi
 	rm -f "$part"
-	printf 'VERSION=%s\nBUILD=%s\nFROM=%s\n' "$version" "$build" "$from" > "$STATE/pending.env"
+	printf 'VERSION=%s\nBUILD=%s\nFROM=%s\nACTION=%s\n' "$version" "$build" "$from" "${HB_ACTION:-}" > "$STATE/pending.env"
+	activate "installed $version"
+}
 
-	phase rebooting; say "installed $version; rebooting into it"
+# Reboot into what was just made active -- unless hawkBit asked for it: an
+# automatic update never reboots a robot someone may be using. It starts at the
+# next boot, and boot-report then closes the action.
+activate() {
+	if [ -n "${HB_ACTION:-}" ]; then
+		phase idle; say "$1; it starts at the next boot"
+		hb_feedback proceeding none "$1; it starts at the next boot" || true
+		exit 0
+	fi
+	phase rebooting; say "$1; rebooting into it"
 	sync
 	sleep 3   # so a dashboard polling status sees "rebooting" before the link drops
 	systemctl reboot
+	exit 0
 }
 
 # Boot the other slot as it is: the rollback that needs no download. Only a slot
@@ -275,10 +313,8 @@ switch_slot() {
 	from=$(booted_name)
 	rauc status mark-active other > "$STATE/rauc.log" 2>&1 || fail "rauc would not activate slot $(other_name)"
 	label=${1:-$(other_build)}
-	printf 'VERSION=%s\nBUILD=%s\nFROM=%s\nHOW=switched\n' "${label:-the flashed image}" "$(other_build)" "$from" > "$STATE/pending.env"
-	phase rebooting; say "booting slot $(other_name) (${label:-the flashed image})"
-	sync; sleep 3; systemctl reboot
-	exit 0
+	printf 'VERSION=%s\nBUILD=%s\nFROM=%s\nHOW=switched\nACTION=%s\n' "${label:-the flashed image}" "$(other_build)" "$from" "${HB_ACTION:-}" > "$STATE/pending.env"
+	activate "slot $(other_name) (${label:-the flashed image}) made active"
 }
 
 switch() {
@@ -336,13 +372,19 @@ boot_report() {
 			phase idle
 			exit 0
 		elif booted_good; then
-			r="$how to $version"
+			r="$how to $version"; finished=success   # for hawkBit, below
 		else
 			r="booted $version, but it did not pass the health check"
 		fi
 	else
 		r="rolled back: $version did not come up, back on slot $(booted_name)"
 		[ "$(booted_name)" = "$from" ] || r="$r (was on $from)"
+	fi
+	# This runs before the network is up: the next hawkbit run sends it.
+	action=$(field "$p" ACTION)
+	if [ -n "$action" ]; then
+		mkdir -p "$HB"
+		printf 'ACTION=%s\nFINISHED=%s\nMESSAGE=%s\n' "$action" "${finished:-failure}" "$r" > "$HB/outcome"
 	fi
 	printf '%s\n' "$r" > "$STATE/result"; say "$r"; phase idle; rm -f "$p"
 }
@@ -375,11 +417,13 @@ status() {
 	builds=$(awk '{printf "%s{\"channel\":\"%s\",\"build\":\"%s\",\"version\":\"%s\"}", (NR > 1 ? "," : ""), $1, $2, $3}' "$STATE/index.txt" 2>/dev/null || true)
 	prod=false; production && prod=true
 	failed=false; [ ! -e "$STATE/failed" ] || failed=true
-	printf '{"machine":%s,"channel":%s,"production":%s,"slot":%s,"installed_build":%s,"available":%s,"other":%s,"builds":[%s],"phase":%s,"progress":%d,"message":%s,"failed":%s,"last_result":%s}\n' \
+	auto=true; [ ! -e "$HB/manual" ] || auto=false
+	ring=$(grep -Ex '(alpha|beta)-tester' "$HB/tags" 2>/dev/null | head -n 1 || true)
+	printf '{"machine":%s,"channel":%s,"production":%s,"slot":%s,"installed_build":%s,"available":%s,"other":%s,"builds":[%s],"phase":%s,"progress":%d,"message":%s,"failed":%s,"last_result":%s,"auto_updates":%s,"ring":%s}\n' \
 		"$(jstr "$(machine)")" "$(jstr "$CHANNEL")" "$prod" "$(jstr "$(booted_name)")" \
 		"$(jstr "$(installed_build)")" "$avail" "$other" "$builds" "$(jstr "$ph")" "$progress" \
 		"$(jstr "$(cat "$STATE/message" 2>/dev/null || true)")" "$failed" \
-		"$(jstr "$(cat "$STATE/result" 2>/dev/null || true)")"
+		"$(jstr "$(cat "$STATE/result" 2>/dev/null || true)")" "$auto" "$(jstr "$ring")"
 }
 
 respond() {  # code reason content-type body
@@ -401,13 +445,24 @@ http() {
 	# page cannot drive a robot on the visitor's LAN into an update.
 	# This header is a cross-origin guard, not authentication. The socket binds
 	# to loopback until an authenticated remote update path exists.
-	# One query parameter, build=<14 digits>; anything else in the query is ignored.
+	# Query parameters: build=<14 digits>, set=<a word> (auto, rings); anything else
+	# in the query is ignored.
 	query=; case "$path" in *\?*) query=${path#*\?}; path=${path%%\?*} ;; esac
 	build=$(printf '%s' "$query" | tr '&' '\n' | sed -n 's/^build=//p' | head -n 1)
+	value=$(printf '%s' "$query" | tr '&' '\n' | sed -n 's/^set=//p' | head -n 1)
 	case "$method $path" in
 	"GET /" | "GET /index.html")
 		respond 200 OK "text/html; charset=utf-8" "$(cat /usr/share/microduck-osupdate/index.html)" ;;
 	"GET /api/status")
+		respond 200 OK application/json "$(status)" ;;
+	"POST /api/auto" | "POST /api/rings")
+		if [ "$marked" != 1 ]; then respond 403 Forbidden text/plain "missing X-Microduck header"; exit 0; fi
+		case "${path#/api/} $value" in
+		"auto on" | "auto off" | "rings alpha-tester" | "rings beta-tester" | "rings none") ;;
+		*) respond 400 "Bad Request" text/plain "bad set=$value"; exit 0 ;;
+		esac
+		# A subshell, as for check: a failure is in status's message.
+		("${path#/api/}" "$value") > /dev/null 2>&1 || true
 		respond 200 OK application/json "$(status)" ;;
 	"POST /api/check" | "POST /api/apply" | "POST /api/switch")
 		if [ "$marked" != 1 ]; then respond 403 Forbidden text/plain "missing X-Microduck header"; exit 0; fi
@@ -431,6 +486,184 @@ http() {
 	esac
 }
 
+# hawkBit, the fleet server (docs/agents/hawkbit.md): it says which build to run;
+# install_target installs it with every check apply has. Until an install starts,
+# problems go to the journal only, not to the page's message.
+HB_RUN=${MICRODUCK_HAWKBIT_RUN:-/run/microduck-osupdate}
+hb_quit() { echo "hawkbit: $*" >&2; exit 1; }
+
+# The id is the SoC serial, read by robotctl as everything else reads it. The token
+# is made once, kept on the data partition, and registered by /enroll on first use.
+hb_init() {
+	info=$(robotctl system info 2>/dev/null) || hb_quit "robotctl system info failed"
+	id=$(printf '%s\n' "$info" | sed -n -E 's/^serial[[:space:]]+([A-Za-z0-9-]{1,64})$/\1/p')
+	name=$(printf '%s\n' "$info" | sed -n -E 's/^name[[:space:]]+([A-Za-z0-9 ._-]{1,64})$/\1/p')
+	[ -n "$id" ] || hb_quit "no serial in robotctl system info"
+	mkdir -p "$HB" "$HB_RUN"; chmod 700 "$HB"
+	if [ ! -s "$HB/token" ]; then
+		(umask 077; head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$HB/token.part")
+		mv "$HB/token.part" "$HB/token"
+	fi
+	token=$(cat "$HB/token")
+	matches "$token" '[0-9a-f]{48}' || hb_quit "bad token in $HB/token"
+	# -H @file: the token stays out of the process list.
+	(umask 077; printf 'Authorization: TargetToken %s\n' "$token" > "$HB/auth")
+	HB_AUTH=$HB/auth
+	CONTROLLER=$HAWKBIT_URL/DEFAULT/controller/v1/$id
+}
+
+# Leaves the HTTP status in $code, 000 when the server was not reached.
+hb_feedback() {  # execution finished details
+	code=$(printf '{"status":{"execution":"%s","result":{"finished":"%s"},"details":[%s]}}' "$1" "$2" "$(jstr "$3")" |
+		curl -sS --max-time 30 -H "@$HB_AUTH" -H 'Content-Type: application/json' -d @- \
+			-o /dev/null -w '%{http_code}' "$HB_ACTION/feedback") || code=000
+	case $code in 2??) return 0 ;; esac
+	echo "hawkbit: feedback not sent ($code): $3" >&2; return 1
+}
+
+# boot-report wrote it before the network was up.
+hb_send_outcome() {
+	o=$HB/outcome
+	[ -f "$o" ] || return 0
+	HB_ACTION=$(field "$o" ACTION); finished=$(field "$o" FINISHED)
+	case "$HB_ACTION" in
+	"$CONTROLLER/deploymentBase/"*)
+		matches "$finished" 'success|failure' || finished=failure
+		if hb_feedback closed "$finished" "$(field "$o" MESSAGE)"; then
+			rm -f "$o"
+		else
+			# Closed in the UI (410), gone (404), or the target deleted (401): nobody
+			# to tell. Anything else (network, 5xx) is kept for the next try.
+			case $code in 401 | 404 | 410) rm -f "$o" ;; esac
+		fi ;;
+	*) rm -f "$o" ;;   # another server, or another id: nobody to tell
+	esac
+	HB_ACTION=
+}
+
+# Once per boot, and again when anything in it changes (an update, the tags).
+hb_enroll() {
+	b=$(installed_build)
+	body="{\"controllerId\":$(jstr "$id"),\"token\":$(jstr "$token"),\"name\":$(jstr "${name:-$id}"),\"compatible\":$(jstr "$m")"
+	[ -z "$b" ] || body="$body,\"build\":$(jstr "$b")"
+	# The robot's owner opts in to the early rings here; no file leaves the tags alone.
+	if [ -f "$HB/tags" ]; then
+		body="$body,\"tags\":[$(awk '/^(alpha|beta)-tester$/ { printf "%s\"%s\"", n++ ? "," : "", $0 }' "$HB/tags")]"
+	fi
+	body="$body}"
+	sum=$(printf '%s %s' "$body" "$updates" | sha256sum | cut -d' ' -f1)
+	[ "$(cat "$HB_RUN/enrolled" 2>/dev/null)" != "$sum" ] || return 0
+	code=$(printf '%s' "$body" | curl -sS --max-time 30 -H 'Content-Type: application/json' -d @- \
+		-o /dev/null -w '%{http_code}' "$HAWKBIT_URL/enroll") || hb_quit "cannot reach $HAWKBIT_URL"
+	case $code in
+	200 | 201) ;;
+	409) hb_quit "the server knows $id with another token (reflashed?): delete the target in hawkBit" ;;
+	*) hb_quit "enroll answered $code" ;;
+	esac
+	# Attributes for rollout filters: which board, dev or stable, and whether the
+	# owner turned automatic updates off.
+	printf '{"mode":"replace","data":{"compatible":%s,"build":%s,"channel":%s,"updates":%s}}' \
+		"$(jstr "$m")" "$(jstr "${b:-none}")" "$(jstr "$CHANNEL")" "$(jstr "$updates")" |
+		curl -fsS --max-time 30 -X PUT -H "@$HB_AUTH" -H 'Content-Type: application/json' -d @- \
+			-o /dev/null "$CONTROLLER/configData" || hb_quit "attributes not sent"
+	echo "$sum" > "$HB_RUN/enrolled"
+}
+
+# One poll: an assigned build is checked, then installed by install_target. Once
+# per boot (the timer), retried while it fails.
+# shortcut: not the server's polling sleep, and a cancel is not answered (force it
+# in the UI). Honour both if rollouts ever need it.
+hawkbit() {
+	m=$(machine)
+	matches "$m" '[a-z0-9-]{1,40}' || hb_quit "cannot tell this board's machine from rauc status"
+	hb_init
+	hb_send_outcome
+	# Until the server knows a build rolled back, its action is still open, and a
+	# poll would install that build again.
+	[ ! -f "$HB/outcome" ] || hb_quit "the last update's outcome is not sent yet"
+	updates=auto; [ ! -e "$HB/manual" ] || updates=manual
+	hb_enroll
+	# The target may have been deleted in the UI since: enroll again on the next try.
+	poll=$(curl -fsS --max-time 30 -H "@$HB_AUTH" "$CONTROLLER") || { rm -f "$HB_RUN/enrolled"; hb_quit "poll failed"; }
+	href=$(printf '%s' "$poll" | grep -o '"deploymentBase":{"href":"[^"]*"' | head -n 1 | cut -d'"' -f6 || true)
+	[ -n "$href" ] || exit 0
+	# The owner turned automatic updates off: the action waits, open, until they
+	# are on again (or the build arrives through apply, which then closes it).
+	[ "$updates" = auto ] || { echo "hawkbit: automatic updates are off; an update waits" >&2; exit 0; }
+	rest=${href#"$CONTROLLER/deploymentBase/"}
+	{ [ "$rest" != "$href" ] && matches "$rest" '[0-9]{1,18}\?c=-?[0-9]{1,12}'; } ||
+		hb_quit "unexpected deploymentBase link: $href"
+	action=$CONTROLLER/deploymentBase/${rest%%\?*}
+	# Installed already, waiting for the boot that closes it. Not fetched again:
+	# the server logs every fetch on the action.
+	[ ! -f "$STATE/pending.env" ] || [ "$(field "$STATE/pending.env" ACTION)" != "$action" ] || exit 0
+	d=$(curl -fsS --max-time 30 -H "@$HB_AUTH" "$href") || hb_quit "deployment not fetched"
+	version=$(printf '%s' "$d" | grep -o '"version":"[^"]*"' | head -n 1 | cut -d'"' -f4 || true)
+	build=$(printf '%s' "$version" | grep -o '[0-9]\{14\}$' || true)
+
+	HB_ACTION=$action   # from here a failure closes it
+	matches "$version" '[0-9A-Za-z.+_-]{1,64}' || fail "hawkBit: bad version"
+	[ -n "$build" ] || fail "hawkBit: version $version ends in no build id"
+	# The same build, installed by hand and waiting for its boot.
+	[ ! -f "$STATE/pending.env" ] || [ "$(field "$STATE/pending.env" BUILD)" != "$build" ] || exit 0
+	if [ "$build" = "$(installed_build)" ]; then
+		hb_feedback closed success "already running $version"; exit 0
+	fi
+	# Taken only now: a poll must not make an update from the app wait.
+	exec 9> "$STATE/lock"
+	flock -n 9 || hb_quit "another update is running; trying again later"
+	# auto off writes it under this lock: turned off since the poll began.
+	[ ! -e "$HB/manual" ] || { echo "hawkbit: automatic updates were just turned off" >&2; exit 0; }
+	daemon_lock
+	phase checking; say "hawkBit: updating to $version"
+	# hawkBit only names the build; its published manifest says where, as for
+	# `apply BUILD`, and the bucket's CDN serves the bytes, without the token.
+	load_manifest "builds/$build.env" "$STATE/target.env"
+	[ "$(field "$STATE/target.env" BUILD)" = "$build" ] || fail "the bucket's manifest for $build names another build"
+	# A dev board trusts the stable key too: a stable or candidate build assigned by
+	# mistake would make it a shipping board. dev-<branch> is CI's dev image of a
+	# branch. Choosing a shipping build by hand stays `apply BUILD`.
+	if ! production; then
+		case $(field "$STATE/target.env" CHANNEL) in
+		dev | dev-*) ;;
+		*) fail "this dev board takes only dev builds from hawkBit, not $(field "$STATE/target.env" CHANNEL) $version" ;;
+		esac
+	fi
+	install_target
+}
+
+# auto on|off: whether hawkBit's updates install on their own. Off is for a demo
+# that must not change, or an owner who updates by hand only (apply).
+auto() {
+	case "${1:-}" in
+	on) rm -f "$HB/manual" ;;
+	off)
+		exec 9> "$STATE/lock"
+		# Not fail: that would mark the running update failed and idle.
+		flock -n 9 || { echo "an update is running; turn automatic updates off once it has finished" >&2; exit 1; }
+		mkdir -p "$HB"; : > "$HB/manual"
+		# One hawkBit installed for the next boot is put back: that boot keeps this
+		# build. Its action stays open, and installs again once updates are on.
+		p=$STATE/pending.env
+		if [ -f "$p" ] && [ -n "$(field "$p" ACTION)" ]; then
+			v=$(field "$p" VERSION)
+			rauc status mark-active booted > "$STATE/rauc.log" 2>&1 || fail "rauc would not keep slot $(booted_name)"
+			rm -f "$p"; say "automatic updates off: $v will not start at the next boot"
+		fi ;;
+	*) echo "usage: $0 auto on|off" >&2; exit 2 ;;
+	esac
+}
+
+# rings alpha-tester|beta-tester|none: the early ring of hawkBit rollouts this
+# robot joins, sent at its next enrolment. none also drops a ring set in the UI.
+rings() {
+	case "${1:-}" in
+	alpha-tester | beta-tester) mkdir -p "$HB"; echo "$1" > "$HB/tags" ;;
+	none) mkdir -p "$HB"; : > "$HB/tags" ;;
+	*) echo "usage: $0 rings alpha-tester|beta-tester|none" >&2; exit 2 ;;
+	esac
+}
+
 case "${1:-}" in
 status) status ;;
 check) check ;;
@@ -438,5 +671,8 @@ apply) apply "${2:-}" ;;
 switch) switch ;;
 boot-report) boot_report ;;
 http) http ;;
-*) echo "usage: $0 status|check|apply [BUILD]|switch|boot-report|http" >&2; exit 2 ;;
+hawkbit) hawkbit ;;
+auto) auto "${2:-}" ;;
+rings) rings "${2:-}" ;;
+*) echo "usage: $0 status|check|apply [BUILD]|switch|boot-report|http|hawkbit|auto on|off|rings RING" >&2; exit 2 ;;
 esac

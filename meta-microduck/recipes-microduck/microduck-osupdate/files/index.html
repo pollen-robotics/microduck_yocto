@@ -69,6 +69,18 @@ running, then restarts the robot into it. If it does not come up healthy, the ro
 goes back to slot <span class="rname">A</span> by itself.</p>
 <p class="note">Last update: <span id="result">…</span></p>
 
+<h2>Automatic updates</h2>
+<label><input type="checkbox" id="auto"> Install updates from Pollen automatically</label>
+<p class="note">They install in the background and start at the next restart. Turn this off
+for a demo that must not change, or to update only from this page or the app; an update
+already waiting for the next restart is then put back.</p>
+<label for="ring">Try updates early:</label>
+<select id="ring">
+  <option value="none">No, with everyone</option>
+  <option value="beta-tester">Beta tester</option>
+  <option value="alpha-tester">Alpha tester (Pollen)</option>
+</select>
+
 <h2>Slots</h2>
 <div class="slots">
   <section class="slot booted" aria-labelledby="h-booted">
@@ -222,6 +234,8 @@ function show(s) {
   $("ostate").textContent = (o.good ? "Started healthy" : "Not marked healthy, so it cannot be booted") +
     (o.installed ? ". Installed " + o.installed.slice(0, 10) + "." : ".");
   $("switch").disabled = busy || !o.good;
+  $("auto").checked = s.auto_updates !== false;
+  if (document.activeElement !== $("ring")) $("ring").value = s.ring || "none";
 }
 
 const PHASES = { idle: "idle", checking: "checking for updates", downloading: "downloading",
@@ -250,6 +264,10 @@ $("install").onclick = async () => {
   if (!b || !confirm(installPrompt(b, last))) return;
   show(await call("POST", "/api/apply?build=" + encodeURIComponent(b.build)));
 };
+$("auto").onchange = async () =>
+  show(await call("POST", "/api/auto?set=" + ($("auto").checked ? "on" : "off")));
+$("ring").onchange = async () =>
+  show(await call("POST", "/api/rings?set=" + encodeURIComponent($("ring").value)));
 $("switch").onclick = async () => {
   if (!confirm("Restart the robot into slot " + last.other.slot + " (" + named(last.other.build, last) + ")?")) return;
   show(await call("POST", "/api/switch"));

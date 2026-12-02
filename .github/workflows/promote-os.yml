@@ -61,6 +61,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 45
+    outputs:
+      boards: ${{ steps.publish.outputs.boards }}
     # contents: write is for the release; nothing else writes to the repository.
     permissions:
       contents: write
@@ -344,6 +346,7 @@ jobs:
 
       # VERSION is what robots show: the update page says "updated to 1.0.0".
       - name: Publish to stable
+        id: publish
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           COMMIT: ${{ steps.fetch.outputs.commit }}
@@ -354,3 +357,26 @@ jobs:
             BUILD=$build JOB=$job scripts/publish-os.sh "$RUNNER_TEMP/$m/stable.raucb" "$m" stable \
               | tee -a "$GITHUB_STEP_SUMMARY"
           done < "$RUNNER_TEMP/boards.txt"
+          echo "boards=$(awk '{printf "%s%s:%s", NR > 1 ? " " : "", $1, $2}' "$RUNNER_TEMP/boards.txt")" >> "$GITHUB_OUTPUT"
+
+  # Makes each new stable build assignable in hawkBit (docs/agents/hawkbit.md).
+  # Its own job, outside the production environment: the signing key is never in
+  # a job that talks to hawkBit. The `ci` user can create sets, not roll them out:
+  # starting a rollout stays a person's call, in the UI. Re-runnable on its own.
+  register:
+    needs: promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Register the new stable builds in hawkBit
+        env:
+          HAWKBIT_AUTH: ci:${{ secrets.HAWKBIT_CI_PASSWORD }}
+          BOARDS: ${{ needs.promote.outputs.boards }}
+        run: |
+          set -eu
+          for b in $BOARDS; do
+            scripts/hawkbit-register.sh "${b%%:*}" "builds/${b#*:}" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

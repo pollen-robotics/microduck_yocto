@@ -21,3 +21,5 @@ jobs:
       - run: sh scripts/test-osupdate-battery.sh
       # status keeps answering while RAUC installs.
       - run: sh scripts/test-osupdate-status.sh
+      # hawkBit mode: enrolling, installing without a reboot, what the server is told.
+      - run: sh scripts/test-osupdate-hawkbit.sh
