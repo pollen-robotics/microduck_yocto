@@ -66,7 +66,7 @@ check_pin() { # <what> <daemon's pin> <the image's> <recipe to bump>
 check_pin "NPU runtime" "$(pin rknpu runtime)" \
 	"v$(recipe meta-microduck-bsp/recipes-bsp/librknnrt librknnrt)" librknnrt
 check_pin "duck detector" "$(pin detector version)" \
-	"duck-$(recipe meta-microduck/recipes-microduck/microduck-detector microduck-detector)" microduck-detector
+	"$(recipe meta-microduck/recipes-microduck/microduck-detector microduck-detector)" microduck-detector
 
 # Every systemd unit the release ships must be one the recipe installs. Its
 # binaries follow cargo by a glob, its units are named one by one, so a new daemon

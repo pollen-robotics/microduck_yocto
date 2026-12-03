@@ -11,12 +11,17 @@ LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7cacdbeed46a0096b10"
 
 # The policy set's pattern (docs/agents/daemon-recipe.md, "Policy set"); PV is
-# the daemon's DETECTOR_VERSION without "duck-", since a hyphen breaks versions.
+# the daemon's DETECTOR_VERSION. Tags are bare versions from v3 on (duck-v1 was the
+# last prefixed one), which is also what `robotctl duck-detector update` offers.
+#
+# v3 is the first model whose boxes are fractions of the input rather than pixels
+# (microduck#631): a daemon older than that draws every box in the top-left corner,
+# so this pin moves with the daemon bump, never ahead of it.
 DETECTOR_REPO = "pollen-robotics/microduck-duck-detector"
-DETECTOR_TAG = "duck-${PV}"
+DETECTOR_TAG = "${PV}"
 
 # Fetched by commit, recorded as the tag -- a Hub tag can be moved.
-DETECTOR_REV = "eeda8d200e4e91490d09b55c94648773406cc416"
+DETECTOR_REV = "9b24ae0589c97b43611dfd97247a2fcbec9c8bae"
 DETECTOR_BASE = "https://huggingface.co/${DETECTOR_REPO}/resolve/${DETECTOR_REV}"
 
 # The two files the seeder installs (DETECTOR_FILES), not duck_detect.pt: that is the
@@ -27,8 +32,8 @@ SRC_URI = "\
     ${DETECTOR_BASE}/duck_detect.onnx;name=onnx;downloadfilename=${BPN}-${PV}-duck_detect.onnx \
 "
 # The LFS oids at ${DETECTOR_REV}, which are the files' sha256.
-SRC_URI[rknn.sha256sum] = "b3b79b7dbddeaa51a2475f4021d8ae2004f870cf6f4ad5291f88ae9077ae475a"
-SRC_URI[onnx.sha256sum] = "2e34657a655a15221f93f6149730875274da4fb1b1c67dc883cde769fec35c30"
+SRC_URI[rknn.sha256sum] = "e8eb813a5c2dd8e9e1ca918190f5741b09a52b3ae7ac89cc3f1f07b97662eef4"
+SRC_URI[onnx.sha256sum] = "ffc95dd1c4faa19e3330bf0782c0784e883b9bc81eff97d5b5eefd021ef74933"
 
 # Weights only: one build serves every machine. The Zero 3W, whose NPU is off, uses
 # the .onnx; the beta boards the .rknn (with librknnrt).
