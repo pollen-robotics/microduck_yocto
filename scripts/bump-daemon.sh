@@ -68,6 +68,20 @@ check_pin "NPU runtime" "$(pin rknpu runtime)" \
 check_pin "duck detector" "$(pin detector version)" \
 	"$(recipe meta-microduck/recipes-microduck/microduck-detector microduck-detector)" microduck-detector
 
+# Where the detector set goes: mediad reads only seed-detector.sh's DETECTOR_ROOT,
+# and the image never runs that script to move a set (daemon 0.23.2 moved it).
+seeder=$(curl -fsSL "https://raw.githubusercontent.com/pollen-robotics/microduck_daemon/$srcrev/scripts/seed-detector.sh") || seeder=
+top=$(printf '%s\n' "$seeder" | sed -n 's/^TOP="\${1:-\(.*\)}"$/\1/p')
+wants=$(printf '%s\n' "$seeder" | sed -n 's/^DETECTOR_ROOT="\(.*\)"$/\1/p' | sed "s|\${TOP}|$top|; s|^\${1:-\(.*\)}\$|\1|")
+installs=$(sed -n 's/^DETECTOR_ROOT = "\(.*\)"$/\1/p' meta-microduck/recipes-microduck/microduck-detector/microduck-detector_*.bb)
+if [ -z "$wants" ]; then
+	echo "$0: WARNING: could not read DETECTOR_ROOT from daemon $version; not checking the detector path" >&2
+elif [ "$wants" != "$installs" ]; then
+	echo "$0: daemon $version reads the duck detector from $wants, the image installs it at $installs." >&2
+	echo "  Set DETECTOR_ROOT in microduck-detector." >&2
+	exit 1
+fi
+
 # Every systemd unit the release ships must be one the recipe installs. Its
 # binaries follow cargo by a glob, its units are named one by one, so a new daemon
 # otherwise builds into an image with its binary and nothing to start it: autod in

@@ -11,17 +11,15 @@ LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7cacdbeed46a0096b10"
 
 # The policy set's pattern (docs/agents/daemon-recipe.md, "Policy set"); PV is
-# the daemon's DETECTOR_VERSION. Tags are bare versions from v3 on (duck-v1 was the
-# last prefixed one), which is also what `robotctl duck-detector update` offers.
+# the daemon's DETECTOR_VERSION, a bare tag from v3 on.
 #
-# v3 is the first model whose boxes are fractions of the input rather than pixels
-# (microduck#631): a daemon older than that draws every box in the top-left corner,
-# so this pin moves with the daemon bump, never ahead of it.
+# Never ahead of the daemon: v3's boxes are fractions of the input, and a daemon
+# before 0.23.2 (microduck#631) draws them all in the top-left corner.
 DETECTOR_REPO = "pollen-robotics/microduck-duck-detector"
 DETECTOR_TAG = "${PV}"
 
 # Fetched by commit, recorded as the tag -- a Hub tag can be moved.
-DETECTOR_REV = "9b24ae0589c97b43611dfd97247a2fcbec9c8bae"
+DETECTOR_REV = "144d567af7b7dd989fc4e40de70b027b380d6f64"
 DETECTOR_BASE = "https://huggingface.co/${DETECTOR_REPO}/resolve/${DETECTOR_REV}"
 
 # The two files the seeder installs (DETECTOR_FILES), not duck_detect.pt: that is the
@@ -44,10 +42,9 @@ S = "${UNPACKDIR}"
 do_configure[noexec] = "1"
 do_compile[noexec] = "1"
 
-# The seeder's layout: releases/seed-<tag> beside a relative `current` symlink. The
-# `seed-` prefix and the .source record are what let `robotctl duck-detector update`
-# move a board past this set later, and what seed-detector.sh reads to leave it alone.
-DETECTOR_ROOT = "/opt/robot/detector"
+# seed-detector.sh's layout, which scripts/bump-daemon.sh checks. The `seed-` prefix
+# and .source are what let `robotctl detector update` move a board past this set.
+DETECTOR_ROOT = "/opt/robot/detector/duck"
 DETECTOR_SET = "releases/seed-${DETECTOR_TAG}"
 
 do_install() {
