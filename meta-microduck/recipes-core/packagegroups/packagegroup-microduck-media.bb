@@ -13,6 +13,8 @@ inherit packagegroup
 # The plugins mediad loads, measured on a board; a missing one fails only at
 # runtime. How to measure again: docs/agents/media.md.
 # udev-conf-rockchip: without it mpp/rga nodes are root-only and mediad fails silently.
+# libgstanalytics-1.0: mediad links it (the detector branch's tensor and object-detection
+# metas), and a daemon release can reach the image without this recipe's shlib deps.
 RDEPENDS:${PN} = " \
     gstreamer1.0 \
     gstreamer1.0-plugins-base-app \
@@ -30,6 +32,7 @@ RDEPENDS:${PN} = " \
     gstreamer1.0-plugins-bad-videoparsersbad \
     gstreamer1.0-plugins-bad-webrtc \
     gstreamer1.0-rockchip \
+    libgstanalytics-1.0 \
     rockchip-mpp \
     rockchip-librga \
     udev-conf-rockchip \
