@@ -26,14 +26,15 @@ DEPENDS += "glib-2.0 gstreamer1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
-SRC_URI = "git://github.com/pollen-robotics/microduck_daemon.git;protocol=https;branch=main;name=daemon \
+SRC_URI = "git://github.com/pollen-robotics/microduck_daemon.git;protocol=https;branch=rga-detect;name=daemon \
            git://github.com/pollen-robotics/bmi088-rs;protocol=https;nobranch=1;name=bmi088;destsuffix=bmi088-rs \
            file://60-robot-i2c.rules \
            file://robotctl.bash_completion \
            file://microduck-voice-bank.service \
 "
-# A release's source_revision, never main: set by scripts/bump-daemon.sh.
-SRCREV_daemon = "65d691407d802aa4b2725310d7a79003706d5ccd"
+# shortcut: microduck#668 (branch rga-detect), not a release, for testing only;
+# bump-daemon.sh to the release carrying it before this merges.
+SRCREV_daemon = "fbbf076e417483f35fe5ff371a91cfde2c143201"
 # The commit under the v0.1.2 tag, not the tag object. name= must be the crate name.
 SRCREV_bmi088 = "bd113f317b14923f50f9a12a06678fe162b7fe06"
 SRCREV_FORMAT = "daemon_bmi088"

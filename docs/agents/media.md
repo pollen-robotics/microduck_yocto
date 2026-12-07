@@ -44,6 +44,12 @@ The rule makes them (and the DMA heaps) `video` 0660, a superset of the
 Armbian prototype's hand-rolled `99-robot-mpp.rules`. `video`, not `robot`:
 `robot` gates our IPC sockets, a kernel device node is not ours to redefine.
 
+Its DMA heap line covers `cma`, the name a device-tree CMA area gets. Ours
+comes from `CONFIG_CMA_SIZE_MBYTES`, which the kernel names `reserved`, so
+`meta-microduck-bsp`'s `99-microduck-dma-heap.rules` adds that one. Without it
+`dmaheapalloc` and `rgavideoconvert`'s dmabuf output fail in mediad with
+"failed to open dma heap '/dev/dma_heap/reserved': Permission denied".
+
 ## gstreamer1.0-rockchip
 
 - The MPP *encoders* register only if MPP answers, which needs
