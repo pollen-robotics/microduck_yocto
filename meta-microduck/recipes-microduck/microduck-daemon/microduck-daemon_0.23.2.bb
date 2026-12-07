@@ -34,7 +34,7 @@ SRC_URI = "git://github.com/pollen-robotics/microduck_daemon.git;protocol=https;
 "
 # shortcut: microduck#668 (branch rga-detect), not a release, for testing only;
 # bump-daemon.sh to the release carrying it before this merges.
-SRCREV_daemon = "22f7ac4417ded0734796d781cf566f1996678e15"
+SRCREV_daemon = "fbbf076e417483f35fe5ff371a91cfde2c143201"
 # The commit under the v0.1.2 tag, not the tag object. name= must be the crate name.
 SRCREV_bmi088 = "bd113f317b14923f50f9a12a06678fe162b7fe06"
 SRCREV_FORMAT = "daemon_bmi088"
