@@ -11,12 +11,15 @@ LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7cacdbeed46a0096b10"
 
 # The policy set's pattern (docs/agents/daemon-recipe.md, "Policy set"); PV is
-# the daemon's DETECTOR_VERSION without "duck-", since a hyphen breaks versions.
+# the daemon's DETECTOR_VERSION, a bare tag from v3 on.
+#
+# Never ahead of the daemon: v3's boxes are fractions of the input, and a daemon
+# before 0.23.2 (microduck#631) draws them all in the top-left corner.
 DETECTOR_REPO = "pollen-robotics/microduck-duck-detector"
-DETECTOR_TAG = "duck-${PV}"
+DETECTOR_TAG = "${PV}"
 
 # Fetched by commit, recorded as the tag -- a Hub tag can be moved.
-DETECTOR_REV = "eeda8d200e4e91490d09b55c94648773406cc416"
+DETECTOR_REV = "144d567af7b7dd989fc4e40de70b027b380d6f64"
 DETECTOR_BASE = "https://huggingface.co/${DETECTOR_REPO}/resolve/${DETECTOR_REV}"
 
 # The two files the seeder installs (DETECTOR_FILES), not duck_detect.pt: that is the
@@ -27,8 +30,8 @@ SRC_URI = "\
     ${DETECTOR_BASE}/duck_detect.onnx;name=onnx;downloadfilename=${BPN}-${PV}-duck_detect.onnx \
 "
 # The LFS oids at ${DETECTOR_REV}, which are the files' sha256.
-SRC_URI[rknn.sha256sum] = "b3b79b7dbddeaa51a2475f4021d8ae2004f870cf6f4ad5291f88ae9077ae475a"
-SRC_URI[onnx.sha256sum] = "2e34657a655a15221f93f6149730875274da4fb1b1c67dc883cde769fec35c30"
+SRC_URI[rknn.sha256sum] = "e8eb813a5c2dd8e9e1ca918190f5741b09a52b3ae7ac89cc3f1f07b97662eef4"
+SRC_URI[onnx.sha256sum] = "ffc95dd1c4faa19e3330bf0782c0784e883b9bc81eff97d5b5eefd021ef74933"
 
 # Weights only: one build serves every machine. The Zero 3W, whose NPU is off, uses
 # the .onnx; the beta boards the .rknn (with librknnrt).
@@ -39,10 +42,9 @@ S = "${UNPACKDIR}"
 do_configure[noexec] = "1"
 do_compile[noexec] = "1"
 
-# The seeder's layout: releases/seed-<tag> beside a relative `current` symlink. The
-# `seed-` prefix and the .source record are what let `robotctl duck-detector update`
-# move a board past this set later, and what seed-detector.sh reads to leave it alone.
-DETECTOR_ROOT = "/opt/robot/detector"
+# seed-detector.sh's layout, which scripts/bump-daemon.sh checks. The `seed-` prefix
+# and .source are what let `robotctl detector update` move a board past this set.
+DETECTOR_ROOT = "/opt/robot/detector/duck"
 DETECTOR_SET = "releases/seed-${DETECTOR_TAG}"
 
 do_install() {

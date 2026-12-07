@@ -212,6 +212,8 @@ SRC_URI += " \
     crate://crates.io/gstreamer-app-sys/0.24.5 \
     crate://crates.io/gstreamer-base/0.24.5 \
     crate://crates.io/gstreamer-base-sys/0.24.5 \
+    crate://crates.io/gstreamer-rtp/0.24.5 \
+    crate://crates.io/gstreamer-rtp-sys/0.24.5 \
     crate://crates.io/gstreamer-sdp/0.24.5 \
     crate://crates.io/gstreamer-sdp-sys/0.24.5 \
     crate://crates.io/gstreamer-sys/0.24.5 \
@@ -846,6 +848,8 @@ SRC_URI[gstreamer-app-0.24.5.sha256sum] = "3da7017b2a2fa5cdf9123b1603947ea24174f
 SRC_URI[gstreamer-app-sys-0.24.5.sha256sum] = "4fa9f1b12b546aea543c15a0fdbc5a53617902a74f6d357a32b6a9fb4bc4725c"
 SRC_URI[gstreamer-base-0.24.5.sha256sum] = "9375f9a12120a8ee17b765c816c9b23861ce258def77b0ee40a05acb00c74972"
 SRC_URI[gstreamer-base-sys-0.24.5.sha256sum] = "1b844f3559b6ab0379b4b771261643783ae4e0ffa71d5f5f46e33b7acf66b752"
+SRC_URI[gstreamer-rtp-0.24.5.sha256sum] = "fe5465c25431f496a1c93ea229c5ef11c5f698dbef4f7993aae8834afa85a043"
+SRC_URI[gstreamer-rtp-sys-0.24.5.sha256sum] = "20d91f0d28aa77aebd61d02ac32650c282a718788c06c9c33a133d9b9662a827"
 SRC_URI[gstreamer-sdp-0.24.5.sha256sum] = "50baa076d2527998da6f496f8191d482542c65b2d46f3f5ad080f6d4bec38e68"
 SRC_URI[gstreamer-sdp-sys-0.24.5.sha256sum] = "1c85463e73afed803cf41395ebe534438e0a7ab9142a2cae2bb419b6a56f9387"
 SRC_URI[gstreamer-sys-0.24.5.sha256sum] = "b5d37c1a599ae57b8186948bd5699f2dbfc044baea9d400228b489a85bcf2759"
