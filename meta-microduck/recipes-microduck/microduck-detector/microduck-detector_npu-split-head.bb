@@ -18,8 +18,11 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7ca
 DETECTOR_REPO = "pollen-robotics/microduck-duck-detector"
 DETECTOR_TAG = "${PV}"
 
+# shortcut: the Hub branch npu-split-head (v3's weights, a split-head 320x192
+# .rknn for the NPU branch, microduck#668), not a tag; v4 once it is tagged.
+#
 # Fetched by commit, recorded as the tag -- a Hub tag can be moved.
-DETECTOR_REV = "144d567af7b7dd989fc4e40de70b027b380d6f64"
+DETECTOR_REV = "82529aa00e31b28246dcb0b5241754908065abfc"
 DETECTOR_BASE = "https://huggingface.co/${DETECTOR_REPO}/resolve/${DETECTOR_REV}"
 
 # The two files the seeder installs (DETECTOR_FILES), not duck_detect.pt: that is the
@@ -30,7 +33,7 @@ SRC_URI = "\
     ${DETECTOR_BASE}/duck_detect.onnx;name=onnx;downloadfilename=${BPN}-${PV}-duck_detect.onnx \
 "
 # The LFS oids at ${DETECTOR_REV}, which are the files' sha256.
-SRC_URI[rknn.sha256sum] = "e8eb813a5c2dd8e9e1ca918190f5741b09a52b3ae7ac89cc3f1f07b97662eef4"
+SRC_URI[rknn.sha256sum] = "c9b394ba7474216e4f397ba223b79f6c24f8e40224596ae3facdf4ea3d24d64e"
 SRC_URI[onnx.sha256sum] = "ffc95dd1c4faa19e3330bf0782c0784e883b9bc81eff97d5b5eefd021ef74933"
 
 # Weights only: one build serves every machine. The Zero 3W, whose NPU is off, uses
