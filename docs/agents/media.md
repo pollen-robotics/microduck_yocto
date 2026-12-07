@@ -79,9 +79,14 @@ Each of these builds and loads fine and fails only when a pipeline starts.
   `42e01f`) while a GStreamer client was fine (2026-09-16). The pinned tip
   also brings 4b68d0f (pool of max-pending+1 buffers, so rkisp stops dropping
   frames) and a `gpu` meson option we disable, so EGL in the sysroot cannot
-  change the plugin silently. Drop the bbappend once meta-rockchip's SRCREV
-  reaches d33af1d; until then recheck that its `SRC_URI` is still the one git
-  entry we replace.
+  change the plugin silently. The pin moved to f8fe4e36 for b52d2c19 (#98):
+  from d33af1d on, every frame `mpph264enc` sends through the RGA (its
+  `rotation`, or a format MPP cannot take) failed. It also brings the rest of
+  our RGA work upstream (#97, #99, #103, Jeffy's answer to #100–#102), which
+  nothing in the image uses yet: webrtcsink still scales in software, and
+  mediad enables only its `downsampled` mitigation. Drop the bbappend once
+  meta-rockchip's SRCREV reaches f8fe4e36; until then recheck that its
+  `SRC_URI` is still the one git entry we replace.
 
 ## gstreamer1.0-plugins-rs: six repositories
 
