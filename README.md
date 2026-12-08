@@ -344,9 +344,15 @@ On Debian QEMU's PulseAudio backend is in `qemu-system-gui`. It plays only: no
 microphone, so `autod` hears nothing, and `robotd`'s speaker level warning is
 the emulated card's mixer, which is named differently.
 
+**With the phone app**: [`docs/sim.md`](docs/sim.md). `scripts/sim`'s `duck-sim`
+starts the image with sound, a wifi network the app sets up, and Bluetooth bridged
+to this computer's own, so the app pairs, joins wifi and drives as with a robot.
+No dongle, no root. Linux is written up and tested; macOS has a backend not yet
+run on a Mac.
+
 What this does not cover: U-Boot and A/B slot switching (QEMU starts the kernel
-directly on rootfs_a), the radios, the real camera and its ISP, the NPU and the
-hardware encoder. Those need a board.
+directly on rootfs_a), the radios' own chips, the real camera and its ISP, the NPU
+and the hardware encoder. Those need a board.
 
 ## Contributing
 
