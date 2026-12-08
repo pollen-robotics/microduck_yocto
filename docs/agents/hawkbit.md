@@ -1,8 +1,9 @@
 # hawkBit fleet updates — what an agent needs to know
 
 From the stable after 1.4.2 (likely 1.5.0), stable robots update automatically
-and cannot opt out: an admin starts a rollout in the hawkBit UI, robots install
-it. 1.4.2 robots get there with one manual update from the phone app.
+by default: an admin starts a rollout in the hawkBit UI, robots install it. An
+owner can turn that off (below). 1.4.2 robots get there with one manual update
+from the phone app.
 
 | | where |
 |---|---|

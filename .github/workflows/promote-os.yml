@@ -372,6 +372,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Register the new stable builds in hawkBit
+        # bash -eo pipefail: without it, tee's status hides a refused registration.
+        shell: bash
         env:
           HAWKBIT_AUTH: ci:${{ secrets.HAWKBIT_CI_PASSWORD }}
           BOARDS: ${{ needs.promote.outputs.boards }}
