@@ -1,0 +1,12 @@
+[Unit]
+Description=Poll the hawkBit fleet server, install what it assigns
+Wants=network-online.target
+After=network-online.target time-sync.target microduck-osupdate-report.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/microduck-osupdate hawkbit
+# No network yet, a low battery, an outcome not sent: try again until a poll succeeds.
+Restart=on-failure
+RestartSec=10min
+Nice=10

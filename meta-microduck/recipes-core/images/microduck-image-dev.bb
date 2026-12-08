@@ -36,11 +36,16 @@ osupdate_page_on_lan() {
 	printf '[Socket]\nListenStream=\nListenStream=8090\n' > $d/20-dev-lan.conf
 }
 
+# The one image allowed x264 (see the IMAGE_INSTALL below).
+ROOTFS_POSTPROCESS_COMMAND:remove = "microduck_no_x264"
+
 # devkey + rauc-conf-dev-ca: trust dev-signed daemon releases and OS bundles
 # (every CI bundle is dev-signed). Never in the shipping image.
 # coreutils, util-linux: busybox lacks `timeout`, `findmnt`, `head -4`.
 # evtest: tells a pad that never bonded from one that sends nothing.
 # The tracers: dev-only plugins; the hooks are in both (gstreamer1.0_%.bbappend).
+# x264: H.264 under QEMU, which has no MPP; without an encoder mediad's WebRTC
+# session, and with it the console's control channel, never opens.
 IMAGE_INSTALL:append = " \
     microduck-daemon-devkey \
     rauc-conf-dev-ca \
@@ -55,4 +60,5 @@ IMAGE_INSTALL:append = " \
     evtest \
     gstreamer1.0-tracers \
     gstreamer1.0-plugins-rs-tracers \
+    gstreamer1.0-plugins-ugly-x264 \
 "

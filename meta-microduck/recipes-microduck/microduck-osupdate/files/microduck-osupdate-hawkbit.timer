@@ -1,0 +1,12 @@
+[Unit]
+Description=Poll the hawkBit fleet server once per boot
+
+[Timer]
+# A timer, not WantedBy=multi-user.target: that target would wait for the poll,
+# and the health gate (slot-health) waits for that target. The delay spreads a
+# fleet that boots together.
+OnBootSec=2min
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,3 @@
+# QEMU's usb-serial, wired to the host's duck-ble-bridge (or btproxy): attach it as an
+# H4 Bluetooth controller. Matching QEMU's strings leaves any real FTDI alone.
+ACTION=="add", SUBSYSTEM=="tty", KERNEL=="ttyUSB*", ATTRS{manufacturer}=="QEMU", TAG+="systemd", ENV{SYSTEMD_WANTS}+="microduck-sim-btattach@%k.service"

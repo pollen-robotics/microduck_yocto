@@ -1,0 +1,4 @@
+.venv/
+__pycache__/
+*.overlay.qcow2
+duck-console.log

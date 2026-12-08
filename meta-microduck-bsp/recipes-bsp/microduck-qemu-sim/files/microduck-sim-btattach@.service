@@ -1,0 +1,7 @@
+[Unit]
+Description=Bluetooth controller the host forwards on %I (duck-ble-bridge, or btproxy)
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+ExecStart=/usr/bin/btattach -B /dev/%I -P h4

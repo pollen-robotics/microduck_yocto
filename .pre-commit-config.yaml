@@ -1,0 +1,24 @@
+# Python under scripts/sim (duck-sim): lint, format and type-check.
+# `uvx pre-commit run --all-files`
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        files: ^scripts/sim/
+      - id: ruff-format
+        files: ^scripts/sim/
+  - repo: local
+    hooks:
+      - id: ty
+        name: ty check (scripts/sim)
+        entry: uvx ty check --project scripts/sim
+        language: system
+        files: ^scripts/sim/.*\.py$
+        pass_filenames: false
+      - id: pytest
+        name: pytest (scripts/sim)
+        entry: uv run --project scripts/sim pytest -q scripts/sim/tests
+        language: system
+        files: ^scripts/sim/.*\.py$
+        pass_filenames: false
