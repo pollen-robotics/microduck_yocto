@@ -11,6 +11,7 @@ dependencies = [
 ]
 
 [project.scripts]
+duck-sim = "duck_sim.launch:main"
 duck-ble-bridge = "duck_sim.bridge:main"
 
 [build-system]
@@ -23,6 +24,8 @@ line-length = 100
 [tool.ruff.lint]
 # ANN: every function is annotated, so ty can check what flows through it.
 select = ["E", "F", "W", "I", "B", "UP", "ANN", "S", "RUF"]
+# S603/S607: the launcher runs qemu-system-aarch64 from PATH, with argv built here.
+ignore = ["S603", "S607"]
 
 [tool.ruff.lint.per-file-ignores]
 # PyObjC ships no type stubs: CoreBluetooth's objects can only be Any.
