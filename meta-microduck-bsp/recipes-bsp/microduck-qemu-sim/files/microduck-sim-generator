@@ -1,0 +1,43 @@
+#!/bin/sh
+# systemd generator: point the daemons at what the QEMU launcher put on the
+# kernel command line, with drop-ins that last until the next boot.
+#
+#   microduck.sim=<host>   a MuJoCo body (duck-body) there, on ports 7801 and 7901,
+#                          and the duck named duck-sim on its first such boot
+#   microduck.lan=<a>/<p>  a wifi network (microduck-sim-wifi), and mediad's
+#                          signalling on every interface so a phone reaches it
+#
+# Neither given: the image boots as a robot with no body, unchanged.
+set -eu
+
+out=$1
+host=
+lan=
+# shellcheck disable=SC2013 # the command line is one line of words
+for word in $(cat /proc/cmdline); do
+	case $word in
+	microduck.sim=*) host=${word#*=} ;;
+	microduck.lan=*) lan=${word#*=} ;;
+	esac
+done
+
+bin=/opt/robot/daemon/current/bin
+dropin() {
+	mkdir -p "$out/$1.service.d"
+	printf '[Service]\nExecStart=\nExecStart=%s\n' "$2" >"$out/$1.service.d/50-sim.conf"
+}
+
+media=
+if [ -n "$host" ]; then
+	dropin robotd "$bin/robotd --socket /run/robotd.sock --sim $host:7801"
+	dropin tofd "$bin/tofd --sim $host:7801"
+	# A serial number the VM lacks.
+	dropin configd "$bin/configd --allow-user btd,nfcd --simulated sim-vm-a"
+	# --rotate 90: the body's camera is mounted like the Zero 3W's.
+	media=" --sim-camera $host:7901 --rotate 90 --config /usr/share/microduck-qemu-sim/mediad.toml"
+	mkdir -p "$out/multi-user.target.wants"
+	ln -sf /usr/lib/systemd/system/microduck-sim-name.service "$out/multi-user.target.wants/"
+fi
+# mediad keeps signalling on loopback unless told; the phone dials it over the LAN.
+[ -z "$lan" ] || media="$media --host 0.0.0.0"
+[ -z "$media" ] || dropin mediad "$bin/mediad$media"

@@ -1,0 +1,3 @@
+# mediad under QEMU with a MuJoCo body: the size duck-body renders.
+[media]
+quality = "360p30"

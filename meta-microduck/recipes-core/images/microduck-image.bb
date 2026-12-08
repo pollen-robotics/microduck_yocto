@@ -129,6 +129,14 @@ microduck_setuid_allowlist() {
 	done
 }
 
+# The distro accepts x264's patent licence flag for the dev image (microduck.conf);
+# nothing else stops a dependency from bringing it here.
+ROOTFS_POSTPROCESS_COMMAND += "microduck_no_x264"
+microduck_no_x264() {
+	f=$(find ${IMAGE_ROOTFS}${libdir} -name '*x264*' | head -n 1)
+	[ -z "$f" ] || bbfatal "x264 is dev-image only, and this image has ${f#${IMAGE_ROOTFS}}"
+}
+
 # Only what the image chooses: a package that another one needs at runtime is that
 # package's RDEPENDS, not a line here (rauc, the media stack, aplay come that way).
 # padd: a shipping robot is driven with a gamepad.

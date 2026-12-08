@@ -1,0 +1,80 @@
+#!/bin/sh
+# A wifi network for a duck under QEMU, so configd's real NetworkManager backend
+# joins one and the address it reports is one a phone on the host's LAN can reach.
+#
+#   microduck.lan=<host LAN address>/<prefix>   on the kernel command line
+#
+# mac80211_hwsim makes two radios. wlan0 stays here for NetworkManager, as a
+# board's wifi would. wlan1 moves into the "ap" namespace with QEMU's eth0 and
+# runs the access point; its DHCP hands wlan0 the *host's* LAN address, and the
+# namespace routes everything else in that subnet out through eth0 (proxy ARP,
+# then NAT into QEMU's user network). QEMU's hostfwd ports reach the duck over
+# wifi, as a phone's connections would, once it has joined. ssh and the MuJoCo
+# body use a veth link instead, so they work before any join.
+set -eu
+
+lan=$(sed -n 's/.*microduck\.lan=\([0-9.]*\/[0-9]*\).*/\1/p' /proc/cmdline)
+[ -n "$lan" ] || { echo "no microduck.lan=<address>/<prefix> on the kernel command line" >&2; exit 1; }
+addr=${lan%/*}
+prefix=${lan#*/}
+# shortcut: the AP takes .1 (or .254) of the host's address, right for a /24 or wider; compute it from the prefix if a LAN ever needs that.
+base=${addr%.*}
+ap=$base.1
+[ "$ap" != "$addr" ] || ap=$base.254
+
+modprobe mac80211_hwsim radios=2
+i=0
+until [ -e /sys/class/net/wlan1/phy80211/name ]; do
+	i=$((i + 1))
+	[ $i -lt 50 ] || { echo "mac80211_hwsim made no wlan1" >&2; exit 1; }
+	sleep 0.1
+done
+# The kernel gives every radio a p2p0 twin, and configd takes the first wifi
+# device NetworkManager lists: leave only wlan0 and wlan1.
+for dev in /sys/class/net/p2p*; do
+	[ -e "$dev" ] && iw dev "${dev##*/}" del
+done
+
+ip netns add ap
+iw phy "$(cat /sys/class/net/wlan1/phy80211/name)" set netns name ap
+ip link set eth0 netns ap
+ip link add sim0 type veth peer name sim1 netns ap
+
+# The duck's side: QEMU's network (the host, the body) through the veth.
+ip addr add 10.0.3.2/30 dev sim0
+ip link set sim0 up
+ip route add 10.0.2.0/24 via 10.0.3.1 dev sim0
+
+in_ap() { ip netns exec ap "$@"; }
+in_ap ip link set lo up
+in_ap ip addr add 10.0.3.1/30 dev sim1
+in_ap ip link set sim1 up
+# QEMU's user network is fixed: guest 10.0.2.15, host 10.0.2.2, DNS 10.0.2.3.
+in_ap ip addr add 10.0.2.15/24 dev eth0
+in_ap ip link set eth0 up
+in_ap ip route add default via 10.0.2.2
+# No subnet route on wlan1: only the duck is behind it, the rest of the LAN is past eth0.
+in_ap ip addr add "$ap/$prefix" dev wlan1 noprefixroute
+in_ap ip link set wlan1 up
+in_ap ip route add "$addr" dev wlan1
+in_ap sysctl -qw net.ipv4.ip_forward=1 net.ipv4.conf.wlan1.proxy_arp=1
+in_ap nft -f - <<-EOF
+	table ip sim {
+		chain pre {
+			type nat hook prerouting priority dstnat;
+			iifname "eth0" tcp dport 22 dnat to 10.0.3.2
+			iifname "eth0" dnat to $addr
+		}
+		chain post {
+			type nat hook postrouting priority srcnat;
+			oifname "eth0" masquerade
+		}
+	}
+EOF
+
+in_ap hostapd -B -P /run/microduck-sim-hostapd.pid /usr/share/microduck-qemu-sim/hostapd.conf
+in_ap dnsmasq --conf-file=/dev/null --interface=wlan1 --bind-interfaces \
+	--dhcp-range="$addr,$addr,12h" \
+	--dhcp-option=option:router,"$ap" --dhcp-option=option:dns-server,"$ap" \
+	--server=10.0.2.3 --no-resolv --no-hosts \
+	--pid-file=/run/microduck-sim-dnsmasq.pid --dhcp-leasefile=/run/microduck-sim-dnsmasq.leases

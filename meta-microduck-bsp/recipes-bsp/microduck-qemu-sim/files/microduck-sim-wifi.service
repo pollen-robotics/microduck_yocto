@@ -1,0 +1,15 @@
+[Unit]
+Description=A wifi network for the duck under QEMU (microduck.lan=)
+ConditionKernelCommandLine=microduck.lan
+# Before NetworkManager, so it never sees eth0 or the access point's radio.
+Before=NetworkManager.service network-pre.target
+Wants=network-pre.target
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/microduck-qemu-sim/microduck-sim-wifi
+
+[Install]
+WantedBy=multi-user.target
