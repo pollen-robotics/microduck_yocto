@@ -1,0 +1,15 @@
+[Unit]
+Description=Name the simulated duck duck-sim, once
+# Once per data partition: a rename from the app afterwards is kept (duck-sim --persist).
+ConditionPathExists=!/var/lib/robot/.sim-named
+Requires=configd.service
+After=configd.service
+# configd is Type=exec, so it counts as started before its socket answers.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/opt/robot/daemon/current/bin/robotctl system set-name duck-sim
+ExecStartPost=/usr/bin/touch /var/lib/robot/.sim-named
+Restart=on-failure
+RestartSec=2
