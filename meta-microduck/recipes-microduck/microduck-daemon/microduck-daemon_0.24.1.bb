@@ -33,7 +33,7 @@ SRC_URI = "git://github.com/pollen-robotics/microduck_daemon.git;protocol=https;
            file://microduck-voice-bank.service \
 "
 # A release's source_revision, never main: set by scripts/bump-daemon.sh.
-SRCREV_daemon = "65d691407d802aa4b2725310d7a79003706d5ccd"
+SRCREV_daemon = "446663130b50546f39ee62727afca09386724c36"
 # The commit under the v0.1.2 tag, not the tag object. name= must be the crate name.
 SRCREV_bmi088 = "bd113f317b14923f50f9a12a06678fe162b7fe06"
 SRCREV_FORMAT = "daemon_bmi088"
