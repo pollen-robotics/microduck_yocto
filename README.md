@@ -347,8 +347,7 @@ the emulated card's mixer, which is named differently.
 **With the phone app**: [`docs/sim.md`](docs/sim.md). `scripts/sim`'s `duck-sim`
 starts the image with sound, a wifi network the app sets up, and Bluetooth bridged
 to this computer's own, so the app pairs, joins wifi and drives as with a robot.
-No dongle, no root. Linux is written up and tested; macOS has a backend not yet
-run on a Mac.
+No dongle, no root. Linux is tested; macOS is experimental (never run on a Mac yet).
 
 What this does not cover: U-Boot and A/B slot switching (QEMU starts the kernel
 directly on rootfs_a), the radios' own chips, the real camera and its ISP, the NPU

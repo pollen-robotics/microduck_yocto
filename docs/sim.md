@@ -1,4 +1,4 @@
-# A duck on your computer (Linux)
+# A duck on your computer (Linux; macOS experimental)
 
 Run a microduck image under QEMU, with a simulated body, sound, Bluetooth and wifi,
 and use the phone app on it as on a robot: find it, pair, set up its wifi, drive it
@@ -135,6 +135,14 @@ docstrings say what each part does and why.
 - **The app stops answering after a daemon update or `systemctl restart btd`.** The
   link survives a btd restart but the app does not log in again; go back to My ducks
   and open the duck again. (A board behaves the same; an open issue.)
+
+## macOS (experimental)
+
+`duck-sim` has a macOS side (HVF acceleration, CoreAudio sound, a CoreBluetooth
+peripheral for the bridge), but it has never run on a Mac: expect to debug it.
+The steps should be the ones above, with `brew install qemu zstd uv` for the
+packages and no `bluetooth` group; macOS asks once whether the terminal may use
+Bluetooth, answer Allow. Report what breaks.
 
 Not covered here: U-Boot and A/B slots, the robot's own radios, the real camera,
 the NPU and the hardware encoder. Those need a board.

@@ -5,7 +5,8 @@
 Starts QEMU with the image's simulation switches on (microduck-qemu-sim): the daemons use a
 MuJoCo body on this computer (start `duck-body` from microduck_rl first), the VM gets a wifi
 network that hands it this computer's LAN address, and its Bluetooth is bridged to this
-computer's own (duck_sim.bridge). Linux and macOS; QEMU must be on PATH.
+computer's own (duck_sim.bridge). Linux; macOS is experimental (never
+run on a Mac). QEMU must be on PATH.
 """
 
 import argparse
