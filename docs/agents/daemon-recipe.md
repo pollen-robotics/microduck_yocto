@@ -180,6 +180,7 @@ one-line pointers; the reasons live here.
 | onnxruntime (RRECOMMENDS, aarch64) | dlopened by ort `load-dynamic`, floor 1.23; robotd starts without it and fails only when asked to walk |
 | microduck-policies | no policy set → `unhealthy` → every update rolls back. Bump with the daemon's `POLICY_VERSION` |
 | microduck-detector (RRECOMMENDS) | detector off by default. Bump with `DETECTOR_VERSION` |
+| microduck-person-detector (RRECOMMENDS) | the read-only OS never fetches detectors, so `[follow]` targeting people needs it in the image. No daemon pin: bump it with the Hub repo's tags |
 | microduck-slot-health | RAUC marks a slot good on the same check as robot-boot-check |
 
 ## Policy set (`microduck-policies_<version>.bb`)
