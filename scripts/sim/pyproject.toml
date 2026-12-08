@@ -1,0 +1,46 @@
+[project]
+name = "duck-sim"
+version = "0.1.0"
+description = "Run a microduck image under QEMU with a MuJoCo body, and reach it from a phone over BLE"
+requires-python = ">=3.12"
+dependencies = [
+  "bumble>=0.0.236",
+  "dbus-fast>=5.2; sys_platform == 'linux'",
+  "pyobjc-framework-CoreBluetooth>=11; sys_platform == 'darwin'",
+  "pyobjc-framework-libdispatch>=11; sys_platform == 'darwin'",
+]
+
+[project.scripts]
+duck-ble-bridge = "duck_sim.bridge:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# ANN: every function is annotated, so ty can check what flows through it.
+select = ["E", "F", "W", "I", "B", "UP", "ANN", "S", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# PyObjC ships no type stubs: CoreBluetooth's objects can only be Any.
+"duck_sim/peripheral_macos.py" = ["ANN401"]
+# pytest checks with assert.
+"tests/*" = ["S101"]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[[tool.ty.overrides]]
+# PyObjC only installs on macOS; ty checks this file's logic, not the bridge's imports.
+include = ["duck_sim/peripheral_macos.py"]
+[tool.ty.overrides.rules]
+import-not-found = "ignore"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
