@@ -94,6 +94,7 @@ SRC_URI:append:microduck-face-board-v1 = " \
     file://0006-leds-add-Awinic-AW21009-LED-driver.patch \
     file://microduck-face-board-v1.cfg \
 "
+SRC_URI:append:microduck-qemu = " file://microduck-qemu-sim.cfg"
 
 # After every SRC_URI line, as oelint.var.order wants.
 SRCREV = "e97b8a3f30473ea345e0603a1390bb46fa7cc4f2"
