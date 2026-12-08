@@ -4,16 +4,20 @@
 #
 #   microduck.sim=<host>   a MuJoCo body (duck-body) there, on ports 7801 and 7901,
 #                          and the duck named duck-sim on its first such boot
+#   microduck.lan=<a>/<p>  a wifi network (microduck-sim-wifi), and mediad's
+#                          signalling on every interface so a phone reaches it
 #
-# Not given: the image boots as a robot with no body, unchanged.
+# Neither given: the image boots as a robot with no body, unchanged.
 set -eu
 
 out=$1
 host=
+lan=
 # shellcheck disable=SC2013 # the command line is one line of words
 for word in $(cat /proc/cmdline); do
 	case $word in
 	microduck.sim=*) host=${word#*=} ;;
+	microduck.lan=*) lan=${word#*=} ;;
 	esac
 done
 
@@ -34,4 +38,6 @@ if [ -n "$host" ]; then
 	mkdir -p "$out/multi-user.target.wants"
 	ln -sf /usr/lib/systemd/system/microduck-sim-name.service "$out/multi-user.target.wants/"
 fi
+# mediad keeps signalling on loopback unless told; the phone dials it over the LAN.
+[ -z "$lan" ] || media="$media --host 0.0.0.0"
 [ -z "$media" ] || dropin mediad "$bin/mediad$media"
