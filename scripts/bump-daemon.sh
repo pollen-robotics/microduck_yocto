@@ -108,7 +108,8 @@ dir=meta-microduck/recipes-microduck/microduck-daemon
 old=$(ls "$dir"/microduck-daemon_*.bb)
 new=$dir/microduck-daemon_$version.bb
 [ "$old" = "$new" ] || git mv "$old" "$new"
-sed -i "s/^SRCREV_daemon = \".*\"\$/SRCREV_daemon = \"$srcrev\"/" "$new"
+sed -i.bak "s/^SRCREV_daemon = \".*\"\$/SRCREV_daemon = \"$srcrev\"/" "$new"
+rm -f "$new.bak"
 grep -q "^SRCREV_daemon = \"$srcrev\"\$" "$new" || {
 	echo "$0: no SRCREV_daemon line in $new to set" >&2
 	exit 1
