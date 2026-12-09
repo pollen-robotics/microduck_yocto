@@ -306,6 +306,12 @@ measured and how to measure it again. CI then checks it under QEMU on every
 build; run `scripts/board-test.sh` on a board too (README, "Testing an image on
 a board").
 
+**The same goes for every path, unit or port `tests/cukinia/` checks.** Moving
+one without its test breaks only the hardware checks, which CI's QEMU run skips
+(#173 moved the duck detector and the NPU check failed on every board): grep
+`tests/cukinia/` for what you touched, and add a check for anything new
+(README, "Contributing").
+
 ## Comments
 
 Default: no comment. Add one only for the *why* a reader would otherwise
