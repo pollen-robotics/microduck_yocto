@@ -5,7 +5,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 out=$(timeout 60 /opt/robot/daemon/current/bin/duck-bench \
-	--model /opt/robot/detector/current/duck_detect.rknn --frames "$here/npu" \
+	--model /opt/robot/detector/duck/current/duck_detect.rknn --frames "$here/npu" \
 	--warmup 2 --passes 3 --hz 0 2>&1) || {
 	echo "duck-bench failed: $(echo "$out" | tail -3 | tr '\n' ' ')"
 	exit 1

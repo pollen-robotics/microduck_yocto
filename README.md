@@ -413,7 +413,11 @@ already cost a build. Before opening a pull request:
   `layout ok`;
 - after touching U-Boot's boot script, `scripts/test-uboot-bootcmd.sh` passes;
 - after changing what the image installs or runs, `scripts/board-test.sh` passes
-  on a board.
+  on a board;
+- when a change moves, renames or removes something `tests/cukinia/` checks (a
+  path, a unit, a port, a plugin), the test is updated in the same pull request,
+  and anything new the image ships gets a check. Hardware checks run only on a
+  board, not in CI's QEMU run: grep `tests/cukinia/` for what you touched.
 
 Report security issues privately, as [`SECURITY.md`](SECURITY.md) describes.
 
