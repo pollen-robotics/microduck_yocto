@@ -1,0 +1,17 @@
+[Unit]
+Description=Persistent onboard map on the data partition
+
+# mapd's StateDirectory=mapd is outside /var/lib/robot: RAM on the read-only
+# rootfs, per slot on a writable one.
+#
+# No [Install]: that StateDirectory= pulls this in, as with
+# var-lib-bluetooth.mount, whose comments say why nofail and the condition.
+RequiresMountsFor=/var/lib/robot
+After=systemd-tmpfiles-setup.service
+ConditionPathIsDirectory=/var/lib/robot/mapd
+
+[Mount]
+What=/var/lib/robot/mapd
+Where=/var/lib/mapd
+Type=none
+Options=bind,nofail

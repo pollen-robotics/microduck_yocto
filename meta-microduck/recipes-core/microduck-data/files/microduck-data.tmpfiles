@@ -8,3 +8,10 @@ d /var/lib/robot/bluetooth 0700 root root -
 # timesyncd's clock file, bind-mounted over /var/lib/systemd/timesync
 # (var-lib-systemd-timesync.mount). Its StateDirectory= fixes the owner.
 d /var/lib/robot/timesync 0755 root root -
+# The map and autod's memory, bind-mounted over /var/lib/mapd and /var/lib/autod.
+# ":" sets mode and owner on creation only: resetting them at boot would make
+# StateDirectory= chown the tree, and map.json would lose its robot group.
+d /var/lib/robot/mapd :0751 :mapd :mapd -
+d /var/lib/robot/autod :0755 :autod :autod -
+# robotctl endurance's runs, bind-mounted over /var/lib/endurance.
+d /var/lib/robot/endurance 0755 root root -

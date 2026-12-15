@@ -1,0 +1,18 @@
+[Unit]
+Description=Persistent robotctl endurance runs on the data partition
+
+# A run ends when the battery does, so its log has to survive the power-off.
+# Same shape as var-lib-mapd.mount, but no unit has it as a StateDirectory=, so
+# it is enabled. Not in local-fs.target, which would cycle with the After=.
+RequiresMountsFor=/var/lib/robot
+After=systemd-tmpfiles-setup.service
+ConditionPathIsDirectory=/var/lib/robot/endurance
+
+[Mount]
+What=/var/lib/robot/endurance
+Where=/var/lib/endurance
+Type=none
+Options=bind,nofail
+
+[Install]
+WantedBy=multi-user.target

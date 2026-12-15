@@ -353,6 +353,11 @@ library root, so nothing crosses a filesystem boundary.
   (measured 2026-10-30: both slots' trees dated from their own install, no pad
   in either). `var-lib-bluetooth.mount` now bind-mounts them from
   `/var/lib/robot/bluetooth`, the way the journal and the wifi profiles moved.
+  So are `/var/lib/mapd` (the onboard map), `/var/lib/autod` (where the duck has
+  been) and `/var/lib/endurance` (`robotctl endurance` runs), since 2026-12-15:
+  on the read-only rootfs they were RAM, lost at every reboot. A daemon release
+  that adds a `StateDirectory=` outside `robot/` needs the same, and
+  `tests/cukinia/state.sh` fails until it has it.
 - **A failed mount cascades, and this cost a board its updater.** The daemon
   units carry `StateDirectory=robot/config` and `robot/updater`; systemd turns
   those into an implicit `RequiresMountsFor=/var/lib/robot/...`, i.e. a
@@ -399,6 +404,7 @@ slot. The slot type stays ext4, so it ships as an ordinary bundle.
   |---|---|
   | journal, wifi profiles, BlueZ bonds, ssh host keys, RAUC state, robot config | data, as before |
   | timesyncd's clock file (the clock's floor at boot, no RTC) | data: `var-lib-systemd-timesync.mount` |
+  | the map, autod's memory, endurance runs | data: `var-lib-mapd.mount`, `var-lib-autod.mount`, `var-lib-endurance.mount` |
   | the rest of `/var/lib` (NetworkManager state and leases, random seed) | RAM: oe-core's `volatile-binds` overlays it with a tmpfs when it is read-only |
   | `/etc/resolv.conf` | a link to NetworkManager's in `/run` (`man-resolv-conf`) |
   | `/etc/machine-id` | committed once per flashed slot (below) |

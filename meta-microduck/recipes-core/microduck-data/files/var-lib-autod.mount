@@ -1,0 +1,14 @@
+[Unit]
+Description=Persistent autonomous-mode memory on the data partition
+
+# Where the duck has been (visits.json), for autod's StateDirectory=autod.
+# Same reasons and same shape as var-lib-mapd.mount.
+RequiresMountsFor=/var/lib/robot
+After=systemd-tmpfiles-setup.service
+ConditionPathIsDirectory=/var/lib/robot/autod
+
+[Mount]
+What=/var/lib/robot/autod
+Where=/var/lib/autod
+Type=none
+Options=bind,nofail

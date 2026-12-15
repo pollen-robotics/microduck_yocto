@@ -2,8 +2,8 @@ SUMMARY = "Persistent data partition at /var/lib/robot"
 DESCRIPTION = "Mounts the data partition where the daemon keeps what a user adds, \
 and keeps NetworkManager's wifi profiles there too, so both survive a RAUC slot \
 switch. Also holds the systemd journal, so logs survive power cuts and \
-rollbacks, BlueZ's bonds, so a paired gamepad survives an update, and \
-timesyncd's clock file."
+rollbacks, BlueZ's bonds, so a paired gamepad survives an update, \
+timesyncd's clock file, the onboard map, autod's memory and endurance runs."
 LICENSE = "Apache-2.0"
 LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7cacdbeed46a0096b10"
 
@@ -11,6 +11,9 @@ SRC_URI = " \
     file://var-lib-robot.mount \
     file://var-lib-bluetooth.mount \
     file://var-lib-systemd-timesync.mount \
+    file://var-lib-mapd.mount \
+    file://var-lib-autod.mount \
+    file://var-lib-endurance.mount \
     file://90-microduck-keyfile.conf \
     file://microduck-data.tmpfiles \
     file://var-volatile-log-journal.mount \
@@ -26,9 +29,9 @@ REQUIRED_DISTRO_FEATURES = "systemd"
 
 # The unit name must be the mount point with / -> -.
 # microduck-journal-dir.service is not listed: the journal mount pulls it in.
-# Nor are var-lib-bluetooth.mount and var-lib-systemd-timesync.mount: their
-# services' StateDirectory= pulls them in.
-SYSTEMD_SERVICE:${PN} = "var-lib-robot.mount var-volatile-log-journal.mount microduck-data-grow.service"
+# Nor are the bluetooth, systemd-timesync, mapd and autod mounts: their services'
+# StateDirectory= pulls them in.
+SYSTEMD_SERVICE:${PN} = "var-lib-robot.mount var-volatile-log-journal.mount var-lib-endurance.mount microduck-data-grow.service"
 SYSTEMD_AUTO_ENABLE = "enable"
 
 do_install() {
@@ -36,6 +39,9 @@ do_install() {
 	install -m 0644 ${UNPACKDIR}/var-lib-robot.mount ${D}${systemd_system_unitdir}/
 	install -m 0644 ${UNPACKDIR}/var-lib-bluetooth.mount ${D}${systemd_system_unitdir}/
 	install -m 0644 ${UNPACKDIR}/var-lib-systemd-timesync.mount ${D}${systemd_system_unitdir}/
+	install -m 0644 ${UNPACKDIR}/var-lib-mapd.mount ${D}${systemd_system_unitdir}/
+	install -m 0644 ${UNPACKDIR}/var-lib-autod.mount ${D}${systemd_system_unitdir}/
+	install -m 0644 ${UNPACKDIR}/var-lib-endurance.mount ${D}${systemd_system_unitdir}/
 	install -m 0644 ${UNPACKDIR}/var-volatile-log-journal.mount ${D}${systemd_system_unitdir}/
 	install -m 0644 ${UNPACKDIR}/microduck-journal-dir.service ${D}${systemd_system_unitdir}/
 	install -m 0644 ${UNPACKDIR}/microduck-data-grow.service ${D}${systemd_system_unitdir}/
@@ -58,6 +64,9 @@ FILES:${PN} = " \
     ${systemd_system_unitdir}/var-lib-robot.mount \
     ${systemd_system_unitdir}/var-lib-bluetooth.mount \
     ${systemd_system_unitdir}/var-lib-systemd-timesync.mount \
+    ${systemd_system_unitdir}/var-lib-mapd.mount \
+    ${systemd_system_unitdir}/var-lib-autod.mount \
+    ${systemd_system_unitdir}/var-lib-endurance.mount \
     ${systemd_system_unitdir}/var-volatile-log-journal.mount \
     ${systemd_system_unitdir}/microduck-journal-dir.service \
     ${systemd_system_unitdir}/microduck-data-grow.service \
