@@ -802,6 +802,7 @@
 
 /* Bluetooth HCI, same pins as on the Zero 3W. */
 &uart1 {
+	dma-names = "tx", "rx";
 	status = "okay";
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart1m0_xfer &uart1m0_ctsn>;
