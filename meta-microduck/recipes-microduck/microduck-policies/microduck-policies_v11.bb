@@ -9,7 +9,7 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7ca
 POLICY_REPO = "pollen-robotics/microduck-policies"
 
 # A commit, since a Hub tag can move; `.source` still records the tag.
-POLICY_REV = "236d1835b03ac7b45d962efbf2fe3a6940206112"
+POLICY_REV = "df9dd1a8dc0d266234776c71637a34a3da255644"
 POLICY_BASE = "https://huggingface.co/${POLICY_REPO}/resolve/${POLICY_REV}"
 
 # The whole manifest, as seed-policies.sh installs it. DL_DIR is flat, so
@@ -26,10 +26,11 @@ SRC_URI = "\
     ${POLICY_BASE}/roulade.onnx;name=roulade;downloadfilename=${BPN}-${PV}-roulade.onnx \
     ${POLICY_BASE}/roller.onnx;name=roller;downloadfilename=${BPN}-${PV}-roller.onnx \
     ${POLICY_BASE}/roller_crouch.onnx;name=roller_crouch;downloadfilename=${BPN}-${PV}-roller_crouch.onnx \
+    ${POLICY_BASE}/roller_stand_up.onnx;name=roller_stand_up;downloadfilename=${BPN}-${PV}-roller_stand_up.onnx \
 "
 
 # The LFS oids at POLICY_REV, checked against the downloaded bytes.
-SRC_URI[manifest.sha256sum] = "5c6a73f95f388f131aaef570f6113f0d36b84a72d5755662cd57e67adf7fd24c"
+SRC_URI[manifest.sha256sum] = "2c31649f0c05931efaf2d327a77e75190abbc38959dbce4e6c19afbcb96ab47d"
 SRC_URI[velstand.sha256sum] = "ce894d30b3343036d499bfac1102bdaa58d59a21c1b58401ecb70fb6a2f63e0a"
 SRC_URI[alpha_walking.sha256sum] = "e36332d383997d51401897734cd3e79cf5038406feddb18b4d57ecfb141daa6c"
 SRC_URI[alpha_stand.sha256sum] = "1569268713e40deea795dd2922dba50d3621e15a872855408b6b1b125b1c094b"
@@ -40,6 +41,7 @@ SRC_URI[ball_kick_right.sha256sum] = "147a32c388c6b19111b3ac3b550a9a6dc8b8bf2671
 SRC_URI[roulade.sha256sum] = "3d60da08fc13f29c1b57f41977aa898132c0d60042100149d8e775affcbca32b"
 SRC_URI[roller.sha256sum] = "7b581097a9bc4782a695fd7654edb0c565649ad593ae439563ddf4b2b2e8a8c7"
 SRC_URI[roller_crouch.sha256sum] = "a1a084be240469c76ac9d3fa44d4792f16d4b1da60398b3ecd3cfc5e2244d990"
+SRC_URI[roller_stand_up.sha256sum] = "ce894d30b3343036d499bfac1102bdaa58d59a21c1b58401ecb70fb6a2f63e0a"
 
 inherit allarch
 
