@@ -9,7 +9,7 @@ LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/Apache-2.0;md5=89aea4e17d99a7ca
 POLICY_REPO = "pollen-robotics/microduck-policies"
 
 # A commit, since a Hub tag can move; `.source` still records the tag.
-POLICY_REV = "df9dd1a8dc0d266234776c71637a34a3da255644"
+POLICY_REV = "9a27b7ae49d1d1fadfaeb8e0a4a783514319d8dc"
 POLICY_BASE = "https://huggingface.co/${POLICY_REPO}/resolve/${POLICY_REV}"
 
 # The whole manifest, as seed-policies.sh installs it. DL_DIR is flat, so
@@ -23,14 +23,13 @@ SRC_URI = "\
     ${POLICY_BASE}/alpha_ground_pick.onnx;name=alpha_ground_pick;downloadfilename=${BPN}-${PV}-alpha_ground_pick.onnx \
     ${POLICY_BASE}/ball_kick_left.onnx;name=ball_kick_left;downloadfilename=${BPN}-${PV}-ball_kick_left.onnx \
     ${POLICY_BASE}/ball_kick_right.onnx;name=ball_kick_right;downloadfilename=${BPN}-${PV}-ball_kick_right.onnx \
-    ${POLICY_BASE}/roulade.onnx;name=roulade;downloadfilename=${BPN}-${PV}-roulade.onnx \
     ${POLICY_BASE}/roller.onnx;name=roller;downloadfilename=${BPN}-${PV}-roller.onnx \
     ${POLICY_BASE}/roller_crouch.onnx;name=roller_crouch;downloadfilename=${BPN}-${PV}-roller_crouch.onnx \
     ${POLICY_BASE}/roller_stand_up.onnx;name=roller_stand_up;downloadfilename=${BPN}-${PV}-roller_stand_up.onnx \
 "
 
 # The LFS oids at POLICY_REV, checked against the downloaded bytes.
-SRC_URI[manifest.sha256sum] = "2c31649f0c05931efaf2d327a77e75190abbc38959dbce4e6c19afbcb96ab47d"
+SRC_URI[manifest.sha256sum] = "13e036cd0bf5a66686552d3c45020fa493c4503c4a71760c9fbf61394dff573e"
 SRC_URI[velstand.sha256sum] = "ce894d30b3343036d499bfac1102bdaa58d59a21c1b58401ecb70fb6a2f63e0a"
 SRC_URI[alpha_walking.sha256sum] = "e36332d383997d51401897734cd3e79cf5038406feddb18b4d57ecfb141daa6c"
 SRC_URI[alpha_stand.sha256sum] = "1569268713e40deea795dd2922dba50d3621e15a872855408b6b1b125b1c094b"
@@ -38,7 +37,6 @@ SRC_URI[alpha_sitstand.sha256sum] = "a6f102d9fd655782ba85bfffe18175c34621da719cf
 SRC_URI[alpha_ground_pick.sha256sum] = "ffbf5109982ff999b0ba53afe86b9ae731bbec679d67fb7f8ab4c52152c88872"
 SRC_URI[ball_kick_left.sha256sum] = "d6928284dccd3dd61e08bf2f760effa74309fbefd97b2b31afb2a60f526d196a"
 SRC_URI[ball_kick_right.sha256sum] = "147a32c388c6b19111b3ac3b550a9a6dc8b8bf267118af4d8c3712522eedb5af"
-SRC_URI[roulade.sha256sum] = "3d60da08fc13f29c1b57f41977aa898132c0d60042100149d8e775affcbca32b"
 SRC_URI[roller.sha256sum] = "7b581097a9bc4782a695fd7654edb0c565649ad593ae439563ddf4b2b2e8a8c7"
 SRC_URI[roller_crouch.sha256sum] = "a1a084be240469c76ac9d3fa44d4792f16d4b1da60398b3ecd3cfc5e2244d990"
 SRC_URI[roller_stand_up.sha256sum] = "ce894d30b3343036d499bfac1102bdaa58d59a21c1b58401ecb70fb6a2f63e0a"
