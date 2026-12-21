@@ -15,9 +15,11 @@ DEPENDS += "libdrm m4-native xxd-native coreutils-native"
 
 # Seeed's rkaiq v6.0x32 source, not meta-rockchip's v6.0x6.1: the IQ file's
 # format follows rkaiq's version, and Seeed tuned this module against v6.0x32.
+# The patch holds the GC2093 at 30 fps; its header has why and the measurement.
 require recipes-kernel/wq9201s/seeed-deb-source.inc
 SRC_URI = " \
     ${SEEED_DEB_SOURCE} \
+    file://0001-gc2093-hold-30-fps.patch \
     file://rkaiq_3A.service \
     file://mediad-rkaiq.conf \
 "
