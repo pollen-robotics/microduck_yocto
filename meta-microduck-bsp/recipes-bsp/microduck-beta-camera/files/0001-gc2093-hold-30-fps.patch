@@ -1,0 +1,36 @@
+gc2093: hold 30 fps, shutter capped at 30 ms
+
+Seeed's tuning lets AE lower the frame rate (isFpsFix 0) and routes the
+shutter to 40 ms from 1x gain and 50 ms above 10x. The GC2093's only mode
+is 1125 lines at 30 fps (33.3 ms), so in an ordinary room the driver
+stretched vertical blanking from 45 to 274 lines: exposure 1350, 24.9 fps.
+
+Fix the frame rate at 30 and cap the route at 30 ms, three periods of the
+100 Hz flicker that 50 Hz mains gives, so anti-flicker still has a step
+that fits in the frame. Measured on a production robot, 2026-12-21: 30.0 fps, exposure
+1013 lines, vblank 45, median luma unchanged.
+
+Upstream-Status: Inappropriate [microduck-specific tuning]
+
+diff --git a/rkaiq/iqfiles/isp21/gc2093_SIDB205300385-VA_default.json b/rkaiq/iqfiles/isp21/gc2093_SIDB205300385-VA_default.json
+index ec680ce..3ba09e0 100644
+--- a/rkaiq/iqfiles/isp21/gc2093_SIDB205300385-VA_default.json
++++ b/rkaiq/iqfiles/isp21/gc2093_SIDB205300385-VA_default.json
+@@ -177,7 +177,7 @@
+ 									"WhiteDelay":	0
+ 								},
+ 								"AecFrameRateMode":	{
+-									"isFpsFix":	0,
++									"isFpsFix":	1,
+ 									"FpsValue":	30
+ 								},
+ 								"AecAntiFlicker":	{
+@@ -226,7 +226,7 @@
+ 									"InitHDCIrisTargetValue":	0
+ 								},
+ 								"Route":	{
+-									"TimeDot":	[0, 0.04, 0.04, 0.04, 0.05, 0.05],
++									"TimeDot":	[0, 0.03, 0.03, 0.03, 0.03, 0.03],
+ 									"TimeDot_len":	6,
+ 									"GainDot":	[1, 1, 4, 8, 10, 16],
+ 									"GainDot_len":	6,
