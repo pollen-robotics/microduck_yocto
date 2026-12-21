@@ -203,15 +203,17 @@ one-line pointers; the reasons live here.
   `seed-policies.sh` (held against `[workspace.metadata.policies]` by an xtask
   test); rename the recipe with the daemon bump. v5: 0.13.0–0.15.1, v7:
   0.15.2–0.16.1, v8: 0.16.2–0.18.8, v9: 0.19.0–0.20.1, v10: 0.21.0–0.24.2, v11:
-  0.25.0+. Seeding *below* the daemon's version breaks it (its defaults name
+  0.25.0, v12: 0.25.1+. Seeding *below* the daemon's version breaks it (its defaults name
   files only newer sets have, and the seeder then fetches over the network);
   above is safe.
 - v9 is v7's velstand again (v8's was worse on the robot), renumbered because
   the seeder only moves a board up. v10 is v9 with a new `roller.onnx` only.
   v11 is v10 plus `roller_stand_up.onnx`, a copy of v10's velstand that a
   roller gets up with, so a velstand retrain does not change that get-up.
-- **Fetch by commit.** A Hub tag is a mutable ref. v10's and v11's tags are
-  lightweight; v9 and v7 were annotated tags, pinned at the commits they peel to.
+  v12 is v11 without `roulade.onnx`: the roulade left the official set, and
+  every other file is unchanged.
+- **Fetch by commit.** A Hub tag is a mutable ref. v10's, v11's and v12's tags
+  are lightweight; v9 and v7 were annotated tags, pinned at the commits they peel to.
 - `manifest.json` ships too: robotd-params reads skill periods and ramps from
   it and falls back to hard-coded numbers without it.
 - `seed-<PV>` under `releases/`, with a relative `current` symlink: the same
