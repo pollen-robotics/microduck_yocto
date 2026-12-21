@@ -203,8 +203,7 @@ one-line pointers; the reasons live here.
   `seed-policies.sh` (held against `[workspace.metadata.policies]` by an xtask
   test); rename the recipe with the daemon bump. v5: 0.13.0–0.15.1, v7:
   0.15.2–0.16.1, v8: 0.16.2–0.18.8, v9: 0.19.0–0.20.1, v10: 0.21.0–0.24.2, v11:
-  0.25.0 (the image seeds v12 from 0.25.0, ahead of its pin), v12: the next
-  daemon release. Seeding *below* the daemon's version breaks it (its defaults name
+  0.25.0, v12: 0.25.1+. Seeding *below* the daemon's version breaks it (its defaults name
   files only newer sets have, and the seeder then fetches over the network);
   above is safe.
 - v9 is v7's velstand again (v8's was worse on the robot), renumbered because
